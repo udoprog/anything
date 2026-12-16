@@ -23,9 +23,9 @@ The `any` command can do a couple of really interesting things:
   * `any 1000Gbtu to MWh` gives us `293055.555555555555… hr⋅MW`.
 * Fact queries!
   * `any population finland / population world` gives us
-    `0.000710822459005…`.
+    `0.000685642028126…`.
 * Basic math!
-  * `any 32500 / round(population finland)` gives us `0.00586566578555…`.
+  * `any 32500 / round(population finland)` gives us `0.00585796683489…`.
 * Unit-aware calculations!
   * `any 3N / 10kg` gives us `0.3 m/s²`.
 * And a bit more...

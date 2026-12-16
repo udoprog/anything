@@ -9,6 +9,7 @@ use crate::numeric::Numeric;
 use crate::query::Description;
 use crate::rational::Rational;
 use crate::syntax::parser::Syntax;
+use crate::unit::Unit;
 use crate::unit_parser::UnitParser;
 use crate::{db, Query};
 use because::Context as _;
@@ -186,7 +187,8 @@ pub(crate) fn unit(
 ) -> Result<Compound> {
     let mut current: i32 = 1;
     let mut compound = Compound::default();
-    let mut last = None;
+    // The last unit is held back since a following `^` applies to it alone.
+    let mut last: Option<Occurrence<'_>> = None;
 
     while let Some(node) = nodes.next_node() {
         match node.value() {
@@ -214,36 +216,33 @@ pub(crate) fn unit(
                         }
                     };
 
-                    if let Err(error) = compound.update(name, current, prefix) {
-                        let message = match error {
-                            UpdateError::PrefixMismatch { expected } => PrefixMismatch {
-                                unit: unit.into(),
-                                expected,
-                                actual: prefix,
-                            },
-                            UpdateError::PowerOverflow => PowerOverflow,
-                        };
+                    let next = Occurrence {
+                        name,
+                        prefix,
+                        power: current,
+                        unit,
+                        span: *node.span(),
+                    };
 
-                        return Err(Error::new(*node.span(), message));
+                    if let Some(last) = last.replace(next) {
+                        last.add_to(&mut compound)?;
                     }
-
-                    last = Some(name);
                 }
             }
             OP_POWER => {
                 let (kind, span) = match (last.take(), nodes.next_node()) {
-                    (Some(last), Some(node)) if node.value() == NUMBER => {
+                    (Some(mut last), Some(node)) if node.value() == NUMBER => {
                         let span = node.span();
 
                         let power = str::parse::<i32>(source_of(source, *span)?)
                             .context(BadNumber)
                             .map_err(|error| error.with_range(span.range()))?;
 
-                        let power = power
+                        last.power = power
                             .checked_mul(current)
                             .ok_or_else(|| Error::new(*span, PowerOverflow))?;
 
-                        compound.update_power(last, power);
+                        last.add_to(&mut compound)?;
                         continue;
                     }
                     (_, Some(node)) => (node.value(), *node.span()),
@@ -262,7 +261,39 @@ pub(crate) fn unit(
         }
     }
 
+    if let Some(last) = last {
+        last.add_to(&mut compound)?;
+    }
+
     Ok(compound)
+}
+
+/// A single mention of a unit.
+struct Occurrence<'a> {
+    name: Unit,
+    prefix: i32,
+    power: i32,
+    unit: &'a str,
+    span: Span<u32>,
+}
+
+impl Occurrence<'_> {
+    fn add_to(self, compound: &mut Compound) -> Result<()> {
+        let Err(error) = compound.update(self.name, self.power, self.prefix) else {
+            return Ok(());
+        };
+
+        let message = match error {
+            UpdateError::PrefixMismatch { expected } => PrefixMismatch {
+                unit: self.unit.into(),
+                expected,
+                actual: self.prefix,
+            },
+            UpdateError::PowerOverflow => PowerOverflow,
+        };
+
+        Err(Error::new(self.span, message))
+    }
 }
 
 /// Helper to delay evaluation of a syntax node so that we can modify its bias.

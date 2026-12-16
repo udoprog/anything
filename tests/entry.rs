@@ -254,6 +254,15 @@ fn test_unit_power_of_zero() {
 }
 
 #[test]
+fn test_exponent_on_repeated_unit() {
+    assert_query!("1m m^2", 1, m ^ 3);
+    assert_query!("1m m^0", 1, m);
+    assert_query!("1m^2 m^-2", 1);
+    assert_query!("1m/m^1", 1);
+    assert_query!("1m/s s^2", 1, m / s ^ 3);
+}
+
+#[test]
 fn test_round_to_decimals() {
     assert_query!("round(1.2345, 2)", 123 / 100);
 }

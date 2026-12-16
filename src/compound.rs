@@ -103,7 +103,10 @@ impl Compound {
     pub fn update(&mut self, unit: Unit, power: i32, prefix: i32) -> Result<(), UpdateError> {
         match self.names.entry(unit) {
             btree_map::Entry::Vacant(e) => {
-                e.insert(State { power, prefix });
+                if power != 0 {
+                    e.insert(State { power, prefix });
+                }
+
                 Ok(())
             }
             btree_map::Entry::Occupied(mut e) => {

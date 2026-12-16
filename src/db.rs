@@ -220,24 +220,31 @@ impl Db {
     }
 
     /// Perform a lookup over the given string.
+    ///
+    /// Constants which have every word of it as a token rank above those which
+    /// only match by prefix, regardless of score.
     pub(crate) fn lookup(&self, text: &str) -> Result<Option<Match>, Error> {
         let searcher = self.reader.searcher();
 
         let query_parser = QueryParser::for_index(&self.index, vec![self.field_name]);
         let query = query_parser.parse_query(text).context(Message::BadQuery)?;
 
-        // Every document is collected, since which of several equally scored
-        // ones comes first depends on how they were split into segments.
+        // Every document is collected: an exact match can score arbitrarily low,
+        // and which of several equally scored ones comes first depends on how
+        // they were split into segments.
         let limit = searcher.num_docs() as usize;
 
         let top_docs = searcher
             .search(&query, &TopDocs::with_limit(limit.max(1)).order_by_score())
             .context(Message::Search)?;
 
-        let mut best: Option<(f32, Constant)> = None;
+        let words = text.split_whitespace().count();
+        // Whether it is an exact match, its score, and the constant.
+        let mut best: Option<(bool, f32, Constant)> = None;
 
         for (score, id) in top_docs {
-            if matches!(&best, Some((top, _)) if score < *top) {
+            // An exact match can only be replaced by one which scores the same.
+            if matches!(&best, Some((true, top, _)) if score < *top) {
                 break;
             }
 
@@ -250,17 +257,39 @@ impl Db {
                 continue;
             };
 
+            // A lower scoring constant can only win by being an exact match,
+            // which is cheaper to check than decoding all of it.
+            if matches!(&best, Some((_, top, _)) if score < *top) {
+                let Ok(Tokens { tokens }) = serde_cbor::from_slice(bytes) else {
+                    continue;
+                };
+
+                if exact_words(text, &tokens) != words {
+                    continue;
+                }
+            }
+
             let c: Constant = match serde_cbor::from_slice(bytes) {
                 Ok(c) => c,
                 Err(..) => continue,
             };
 
-            if !matches!(&best, Some((_, b)) if tie_key(text, b) <= tie_key(text, &c)) {
-                best = Some((score, c));
+            let exact = exact_words(text, &c.tokens) == words;
+
+            let better = match &best {
+                Some((best_exact, top, b)) if *best_exact == exact => {
+                    score >= *top && tie_key(text, &c) < tie_key(text, b)
+                }
+                Some(..) => exact,
+                None => true,
+            };
+
+            if better {
+                best = Some((exact, score, c));
             }
         }
 
-        Ok(best.map(|(_, c)| Match::Constant(c)))
+        Ok(best.map(|(_, _, c)| Match::Constant(c)))
     }
 
     /// Load a document from the given bytes.
@@ -290,15 +319,25 @@ impl Db {
     }
 }
 
+/// The tokens of a serialized [`Constant`].
+#[derive(Deserialize)]
+struct Tokens<'a> {
+    #[serde(borrow)]
+    tokens: Vec<&'a str>,
+}
+
+/// Number of words in the query which are among the tokens, ignoring case.
+fn exact_words(query: &str, tokens: &[impl AsRef<str>]) -> usize {
+    query
+        .split_whitespace()
+        .filter(|word| tokens.iter().any(|t| t.as_ref().eq_ignore_ascii_case(word)))
+        .count()
+}
+
 /// Order between equally scored constants, where the smallest wins: most words
 /// of the query that are tokens of the constant, then description.
 fn tie_key<'a>(query: &str, c: &'a Constant) -> (Reverse<usize>, &'a str) {
-    let exact = query
-        .split_whitespace()
-        .filter(|word| c.tokens.iter().any(|t| t.eq_ignore_ascii_case(word)))
-        .count();
-
-    (Reverse(exact), &c.description)
+    (Reverse(exact_words(query, &c.tokens)), &c.description)
 }
 
 fn open_index(config: &crate::config::Config) -> Result<(bool, Index), Error> {

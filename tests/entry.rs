@@ -153,23 +153,42 @@ fn test_escaped_queries() {
     );
 }
 
+/// Descriptions of the constants used to evaluate the query.
+fn used_constants(query: &str) -> Vec<Box<str>> {
+    let db = anything::Db::in_memory().unwrap();
+    let options = anything::Options::default().describe();
+    let mut descriptions = Vec::new();
+    let parsed = anything::parse(query).unwrap();
+    let mut values = anything::query(&parsed, &db, options, &mut descriptions);
+    values.next().unwrap().unwrap();
+
+    descriptions
+        .into_iter()
+        .map(|anything::Description::Constant(_, c)| c.description)
+        .collect()
+}
+
 #[test]
 fn test_ambiguous_lookup_is_deterministic() {
-    // Several satellites match `c` equally well.
-    for query in ["c * 2", "{c} * 2"].repeat(4) {
-        let db = anything::Db::in_memory().unwrap();
-        let options = anything::Options::default().describe();
-        let mut descriptions = Vec::new();
-        let parsed = anything::parse(query).unwrap();
-        let mut values = anything::query(&parsed, &db, options, &mut descriptions);
-        values.next().unwrap().unwrap();
+    // Several satellites match the prefix `ca` equally well.
+    for query in ["ca * 2", "{ca} * 2"].repeat(4) {
+        let used = used_constants(query);
+        assert_eq!(used, ["Mass of the satellite Carme".into()], "{query}");
+    }
+}
 
-        let used = descriptions
-            .iter()
-            .map(|anything::Description::Constant(_, c)| &*c.description)
-            .collect::<Vec<_>>();
-
-        assert_eq!(used, ["Mass of the satellite Carme"], "{query}");
+#[test]
+fn test_exact_tokens_rank_above_prefixes() {
+    for (query, expected) in [
+        ("c * 2", "The speed of light (1c)"),
+        ("{G} * 2", "The gravitational constant (G)"),
+        ("light * 2", "The speed of light (1c)"),
+        ("e * 2", "Euler's number"),
+        ("population finland", "Population of Finland in 2023"),
+        ("population world", "Population of World in 2023"),
+        ("mass of earth", "Mass of Earth"),
+    ] {
+        assert_eq!(used_constants(query), [expected.into()], "{query}");
     }
 }
 

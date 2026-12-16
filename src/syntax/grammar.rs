@@ -192,7 +192,17 @@ fn value(p: &mut Parser<'_>, skip: Skip) -> Result<Option<Checkpoint<PointerU32>
 /// operators of the same priority.
 ///
 /// Returns the skip over the whitespace following the last operand.
-pub fn operation(p: &mut Parser<'_>, mut skip: Skip) -> Result<Option<Skip>> {
+pub fn operation(p: &mut Parser<'_>, skip: Skip) -> Result<Option<Skip>> {
+    if !p.enter()? {
+        return Ok(None);
+    }
+
+    let result = operation_inner(p, skip);
+    p.leave();
+    result
+}
+
+fn operation_inner(p: &mut Parser<'_>, mut skip: Skip) -> Result<Option<Skip>> {
     let open = p.checkpoint()?;
 
     let mut stack = Vec::<(Checkpoint<PointerU32>, i32, bool)>::new();

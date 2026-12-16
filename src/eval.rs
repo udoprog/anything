@@ -1,5 +1,4 @@
-use num::bigint::Sign;
-use num::{Signed, ToPrimitive, Zero};
+use num::ToPrimitive;
 use syntree::node::Children;
 use syntree::{FlavorDefault, Node, Span};
 
@@ -7,7 +6,7 @@ use crate::compound::{Compound, UpdateError};
 use crate::error::{Error, Message};
 use crate::numeric::Numeric;
 use crate::query::Description;
-use crate::rational::Rational;
+use crate::rational::{PowError, Rational};
 use crate::syntax::parser::Syntax;
 use crate::unit::Unit;
 use crate::unit_parser::UnitParser;
@@ -20,6 +19,12 @@ use Syntax::*;
 type Result<T, E = Error> = std::result::Result<T, E>;
 
 mod builtin;
+
+/// How many operations and function calls may be nested inside each other.
+///
+/// Each level of [eval] takes up to about 20 KiB of stack in a debug build, so
+/// this stays within the 2 MiB stack of a spawned thread.
+pub(crate) const MAX_DEPTH: usize = 64;
 
 /// Built-in function to use.
 pub(crate) type BuiltIn = fn(Span<u32>, Vec<Numeric>) -> Result<Numeric>;
@@ -151,32 +156,28 @@ fn pow(span: Span<u32>, base: Numeric, pow: Numeric) -> Result<Numeric> {
         }
     };
 
-    if pow.value.is_zero() {
-        return Ok(Numeric::new(Rational::integer(1), unit));
-    }
-
-    if base.value.is_zero() && pow.value.numer().is_positive() {
-        return Ok(Numeric::new(base.value, unit));
-    }
-
-    let mut value = Rational::integer(1);
-    let mut pow = pow.value.numer().clone();
-    let sign = pow.signum();
-
-    let b = match sign.sign() {
-        Sign::Minus => base
-            .value
-            .checked_recip()
-            .ok_or_else(|| Error::new(span, DivideByZero))?,
-        _ => base.value,
-    };
-
-    while !pow.is_zero() {
-        value *= &b;
-        pow -= &sign;
-    }
+    let value = base
+        .value
+        .bounded_pow(pow.value.numer())
+        .map_err(|e| Error::new(span, pow_error(e)))?;
 
     Ok(Numeric::new(value, unit))
+}
+
+pub(crate) fn pow_error(error: PowError) -> Message {
+    match error {
+        PowError::DivideByZero => DivideByZero,
+        PowError::TooLarge => TooLarge,
+    }
+}
+
+/// Refuse a result which is too large to keep calculating with.
+fn bounded(span: Span<u32>, numeric: Numeric) -> Result<Numeric> {
+    if numeric.value.is_too_large() {
+        return Err(Error::new(span, TooLarge));
+    }
+
+    Ok(numeric)
 }
 
 /// Parse a unit.
@@ -312,13 +313,36 @@ impl DelayedEval<'_> {
 }
 
 fn number(q: &Query<'_>, span: Span<u32>) -> Result<Rational> {
-    str::parse::<Rational>(q.source(span)?)
-        .context(ParseRationalError)
-        .map_err(|error| error.with_range(span.range()))
+    match str::parse::<Rational>(q.source(span)?) {
+        Err(error) if error.is_too_large() => Err(Error::new(span, TooLarge)),
+        result => result
+            .context(ParseRationalError)
+            .map_err(|error| error.with_range(span.range())),
+    }
 }
 
 /// Evaluate the given syntax node.
 pub fn eval(
+    q: &mut Query<'_>,
+    node: Node<'_, Syntax, FlavorDefault>,
+    bias: Bias,
+) -> Result<Numeric> {
+    // Only these recurse.
+    if !matches!(node.value(), OPERATION | FN_CALL) {
+        return eval_node(q, node, bias);
+    }
+
+    if q.depth >= MAX_DEPTH {
+        return Err(Error::new(*node.span(), TooDeep { max: MAX_DEPTH }));
+    }
+
+    q.depth = q.depth.saturating_add(1);
+    let result = eval_node(q, node, bias);
+    q.depth = q.depth.saturating_sub(1);
+    result
+}
+
+fn eval_node(
     q: &mut Query<'_>,
     node: Node<'_, Syntax, FlavorDefault>,
     bias: Bias,
@@ -363,7 +387,8 @@ pub fn eval(
                             }
                         }
 
-                        base = DelayedEval::Numeric(Numeric::new(lhs.value, rhs));
+                        let numeric = bounded(*node.span(), Numeric::new(lhs.value, rhs))?;
+                        base = DelayedEval::Numeric(numeric);
                         continue;
                     }
                     ERROR => return Err(Error::new(*op.span(), SyntaxError)),
@@ -375,7 +400,8 @@ pub fn eval(
                 let rhs = eval(q, rhs, bias)?;
                 let b = base.eval(q, bias)?;
 
-                base = DelayedEval::Numeric(op(*node.span(), b, rhs)?);
+                let numeric = bounded(*node.span(), op(*node.span(), b, rhs)?)?;
+                base = DelayedEval::Numeric(numeric);
             }
 
             let numeric = base.eval(q, bias)?;

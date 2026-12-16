@@ -81,8 +81,8 @@ pub(crate) fn round(range: Span<u32>, arguments: Vec<Numeric>) -> Result<Numeric
         first.value.round()
     } else {
         let ten = Rational::integer(10)
-            .checked_pow(second)
-            .ok_or_else(|| Error::new(range, DivideByZero))?;
+            .bounded_pow(&second.into())
+            .map_err(|e| Error::new(range, super::pow_error(e)))?;
 
         first.value *= &ten;
 

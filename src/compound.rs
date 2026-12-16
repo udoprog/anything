@@ -1,6 +1,6 @@
 use crate::error::Message;
 use crate::powers::Powers;
-use crate::rational::Rational;
+use crate::rational::{PowError, Rational};
 use crate::syntax::parser::{Parser, Syntax};
 use crate::unit::{Conversion, ConversionFraction, Unit};
 use crate::Error;
@@ -15,6 +15,7 @@ pub(crate) enum CompoundError {
     Conversion,
     DivideByZero,
     PowerOverflow,
+    TooLarge,
 }
 
 impl CompoundError {
@@ -23,6 +24,7 @@ impl CompoundError {
             CompoundError::Conversion => Message::ConversionNotPossible { from, to },
             CompoundError::DivideByZero => Message::DivideByZero,
             CompoundError::PowerOverflow => Message::PowerOverflow,
+            CompoundError::TooLarge => Message::TooLarge,
         }
     }
 }
@@ -363,41 +365,37 @@ impl Compound {
             powers: &Powers,
             names: &BTreeMap<Unit, State>,
         ) -> Option<i32> {
-            let dec = power.signum();
-
-            let m = |(u, p)| inner_match(u, p, &mut power, dec, names);
-
-            if powers.iter().all(m) {
-                return Some(power);
+            for (unit, base) in powers {
+                power = largest_fit(unit, base, power, names)?;
             }
 
-            None
+            Some(power)
         }
 
-        fn inner_match(
+        /// The largest power of the sign of `power` and no larger in
+        /// magnitude, which times `base` has the sign of the power of `unit`
+        /// in `names` and a magnitude no larger than it.
+        fn largest_fit(
             unit: Unit,
             base: i32,
-            cur: &mut i32,
-            dec: i32,
+            power: i32,
             names: &BTreeMap<Unit, State>,
-        ) -> bool {
-            let s = match names.get(&unit) {
-                Some(state) => state.power,
-                None => return false,
-            };
+        ) -> Option<i32> {
+            let s = names.get(&unit)?.power;
 
-            while *cur != 0 {
-                // A product which overflows is larger than any `s`.
-                if let Some(p) = base.checked_mul(*cur) {
-                    if p.signum() == s.signum() && p.unsigned_abs() <= s.unsigned_abs() {
-                        return true;
-                    }
-                }
-
-                *cur = cur.saturating_sub(dec);
+            if base == 0 || power == 0 || base.signum().checked_mul(power.signum())? != s.signum() {
+                return None;
             }
 
-            false
+            let fit = s.unsigned_abs().checked_div(base.unsigned_abs())?;
+            let fit = fit.min(power.unsigned_abs());
+
+            if fit == 0 {
+                return None;
+            }
+
+            let fit = i64::from(fit).checked_mul(i64::from(power.signum()))?;
+            i32::try_from(fit).ok()
         }
     }
 
@@ -567,9 +565,7 @@ fn apply_conversion(
             (methods.to)(&mut one).ok_or(CompoundError::DivideByZero)?;
             (methods.to)(&mut zero).ok_or(CompoundError::DivideByZero)?;
 
-            *ratio *= (one - zero)
-                .checked_pow(pow)
-                .ok_or(CompoundError::DivideByZero)?;
+            *ratio *= bounded_pow(&(one - zero), pow)?;
         }
         Conversion::Offset(..) if !absolute => {}
         Conversion::Methods(methods) => {
@@ -587,9 +583,7 @@ fn apply_conversion(
         }
         Conversion::Factor(fraction) => {
             if pow != 0 {
-                *ratio *= fraction_of(fraction)?
-                    .checked_pow(pow)
-                    .ok_or(CompoundError::DivideByZero)?;
+                *ratio *= bounded_pow(&fraction_of(fraction)?, pow)?;
             }
         }
         Conversion::Offset(fraction) => {
@@ -612,9 +606,14 @@ fn fraction_of(fraction: ConversionFraction) -> Result<Rational, CompoundError> 
 
 /// The factor of an SI `prefix` on a unit raised to `power`.
 fn prefix_factor(prefix: i32, power: i32) -> Result<Rational, CompoundError> {
-    Rational::integer(10)
-        .checked_pow(multiply(prefix, power)?)
-        .ok_or(CompoundError::DivideByZero)
+    bounded_pow(&Rational::integer(10), multiply(prefix, power)?)
+}
+
+fn bounded_pow(base: &Rational, power: i32) -> Result<Rational, CompoundError> {
+    base.bounded_pow(&power.into()).map_err(|e| match e {
+        PowError::DivideByZero => CompoundError::DivideByZero,
+        PowError::TooLarge => CompoundError::TooLarge,
+    })
 }
 
 fn add(a: i32, b: i32) -> Result<i32, CompoundError> {

@@ -100,4 +100,8 @@ pub(crate) enum Message {
     BadSpan,
     #[message("unit power is out of range")]
     PowerOverflow,
+    #[message("number is too large, the limit is about 10000 digits")]
+    TooLarge,
+    #[message("expression is nested too deeply, the limit is {max} levels")]
+    TooDeep { max: usize },
 }

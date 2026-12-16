@@ -1,8 +1,11 @@
 use std::collections::VecDeque;
 
+use because::Context as _;
 use syntree::pointer::PointerU32;
-use syntree::{Builder, Checkpoint, FlavorDefault, Tree};
+use syntree::{Builder, Checkpoint, FlavorDefault, Span, Tree};
 
+use crate::error::{Error, Message};
+use crate::eval::MAX_DEPTH;
 use crate::syntax::grammar;
 use crate::syntax::lexer::{Lexer, Token};
 
@@ -100,6 +103,14 @@ pub struct Parser<'a> {
     lexer: Lexer<'a>,
     builder: Builder<Syntax, FlavorDefault>,
     buf: VecDeque<Token>,
+    len: usize,
+    /// Bytes consumed so far.
+    offset: usize,
+    /// How many operations are being parsed inside each other, the outermost
+    /// one not counting as nested.
+    depth: usize,
+    /// Where the input became too deeply nested to parse.
+    too_deep: Option<Span<u32>>,
 }
 
 impl<'a> Parser<'a> {
@@ -109,6 +120,10 @@ impl<'a> Parser<'a> {
             lexer: Lexer::new(source),
             builder: Builder::new_with(),
             buf: VecDeque::new(),
+            len: source.len(),
+            offset: 0,
+            depth: 0,
+            too_deep: None,
         }
     }
 
@@ -116,6 +131,49 @@ impl<'a> Parser<'a> {
     pub fn parse_root(mut self) -> Result<Tree<Syntax, FlavorDefault>> {
         grammar::root(&mut self)?;
         self.builder.build()
+    }
+
+    /// Consume and parse a root node, refusing input nested too deeply.
+    pub(crate) fn parse_root_bounded(mut self) -> Result<Tree<Syntax, FlavorDefault>, Error> {
+        let range = 0..self.len;
+
+        grammar::root(&mut self)
+            .context(Message::TreeError)
+            .map_err(|error| error.with_range(range.clone()))?;
+
+        if let Some(span) = self.too_deep {
+            return Err(Error::new(span, Message::TooDeep { max: MAX_DEPTH }));
+        }
+
+        self.builder
+            .build()
+            .context(Message::TreeError)
+            .map_err(|error| error.with_range(range))
+    }
+
+    /// Enter a nested operation, or consume the rest of the input and return
+    /// `false` if it is nested too deeply.
+    pub(crate) fn enter(&mut self) -> Result<bool> {
+        if self.depth <= MAX_DEPTH {
+            self.depth = self.depth.saturating_add(1);
+            return Ok(true);
+        }
+
+        let start = self.offset;
+        self.bump_until(EOF)?;
+
+        if self.too_deep.is_none() {
+            let start = u32::try_from(start).unwrap_or(u32::MAX);
+            let end = u32::try_from(self.offset).unwrap_or(u32::MAX);
+            self.too_deep = Some(Span::new(start, end));
+        }
+
+        Ok(false)
+    }
+
+    /// Leave an operation entered with [Parser::enter].
+    pub(crate) fn leave(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
     }
 
     /// Consume and parse a unit node.
@@ -220,6 +278,7 @@ impl<'a> Parser<'a> {
         if let Some(t) = self.get(0) {
             self.builder.token(t.kind, t.len)?;
             self.buf.pop_front();
+            self.offset = self.offset.saturating_add(t.len);
         }
 
         Ok(())

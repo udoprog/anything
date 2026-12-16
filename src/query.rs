@@ -1,12 +1,11 @@
 use std::io;
 
-use because::Context as _;
 use codespan_reporting::term::termcolor::StandardStream;
 use syntree::node::Children;
 use syntree::{FlavorDefault, Span, Tree};
 
 use crate::db;
-use crate::error::{Error, Message};
+use crate::error::Error;
 use crate::eval::Context;
 use crate::numeric::Numeric;
 use crate::syntax::parser::{Parser, Syntax};
@@ -51,11 +50,7 @@ impl Parsed<'_> {
 /// let parsed = parse("0.99c");
 /// ```
 pub fn parse(source: &str) -> Result<Parsed<'_>, Error> {
-    let parser = Parser::new(source);
-    let tree = parser
-        .parse_root()
-        .context(Message::TreeError)
-        .map_err(|error| error.with_range(0..source.len()))?;
+    let tree = Parser::new(source).parse_root_bounded()?;
     Ok(Parsed { source, tree })
 }
 
@@ -88,6 +83,7 @@ pub fn query<'a>(
         children: parsed.tree.children(),
         options,
         descriptions,
+        depth: 0,
     }
 }
 
@@ -104,6 +100,7 @@ pub struct Query<'a> {
     pub(crate) children: Children<'a, Syntax, FlavorDefault>,
     pub(crate) options: Options,
     pub(crate) descriptions: &'a mut Vec<Description>,
+    pub(crate) depth: usize,
 }
 
 impl<'a> Query<'a> {

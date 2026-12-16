@@ -1,8 +1,9 @@
 //! Helper module for calculating rational numbers.
 
 use because::Context as _;
+use num::integer::Integer;
 use num::traits::Pow;
-use num::{BigInt, BigRational, One, ToPrimitive, Zero};
+use num::{BigInt, BigRational, One, Signed, ToPrimitive, Zero};
 use serde::{de, ser};
 use std::str::FromStr;
 use std::{fmt, ops};
@@ -12,6 +13,16 @@ pub use self::display::{Display, DisplaySpec};
 
 #[cfg(test)]
 mod tests;
+
+/// The most bits the numerator or denominator of a calculated value may have,
+/// which makes `10^10000` the largest power of ten.
+pub(crate) const MAX_BITS: u64 = 33_220;
+
+/// Why [Rational::bounded_pow] failed.
+pub(crate) enum PowError {
+    DivideByZero,
+    TooLarge,
+}
 
 /// A rational number.
 #[derive(Clone, PartialEq, Eq)]
@@ -105,6 +116,61 @@ impl Rational {
         Some(Self {
             rational: Pow::pow(&self.rational, expon),
         })
+    }
+
+    /// Whether the numerator or denominator has more than [MAX_BITS] bits.
+    pub(crate) fn is_too_large(&self) -> bool {
+        self.rational.numer().bits() > MAX_BITS || self.rational.denom().bits() > MAX_BITS
+    }
+
+    /// Raise to the power of `expon`, refusing a result which
+    /// [is too large](Self::is_too_large) before spending time on it.
+    pub(crate) fn bounded_pow(&self, expon: &BigInt) -> Result<Self, PowError> {
+        if expon.is_zero() {
+            return Ok(Self::integer(1));
+        }
+
+        if self.rational.is_zero() {
+            if expon.is_negative() {
+                return Err(PowError::DivideByZero);
+            }
+
+            return Ok(self.clone());
+        }
+
+        let bits = self.numer().bits().max(self.denom().bits());
+
+        // Only 1 and -1 have a single bit in both parts.
+        if bits <= 1 {
+            let negative = self.rational.is_negative() && expon.is_odd();
+            return Ok(Self::integer(if negative { -1 } else { 1 }));
+        }
+
+        // Each factor adds at least `bits - 1` bits.
+        let n = expon.magnitude().to_u64().ok_or(PowError::TooLarge)?;
+
+        if n.checked_mul(bits.saturating_sub(1))
+            .is_none_or(|bits| bits > MAX_BITS)
+        {
+            return Err(PowError::TooLarge);
+        }
+
+        let n = i32::try_from(n).map_err(|_| PowError::TooLarge)?;
+        let n = if expon.is_negative() {
+            n.saturating_neg()
+        } else {
+            n
+        };
+
+        let out = Self {
+            rational: Pow::pow(&self.rational, n),
+        };
+
+        if out.is_too_large() {
+            return Err(PowError::TooLarge);
+        }
+
+        Ok(out)
     }
 
     /// Round the current rational to it's closest whole number.
@@ -306,9 +372,20 @@ pub struct ParseRationalError {
     message: Message,
 }
 
+impl ParseRationalError {
+    /// Whether the number is well formed but larger than a calculation takes.
+    pub(crate) fn is_too_large(&self) -> bool {
+        matches!(self.message, Message::TooLarge)
+    }
+}
+
 #[derive(because::Message)]
-#[message("illegal numeric value")]
-struct Message;
+enum Message {
+    #[message("illegal numeric value")]
+    Illegal,
+    #[message("number is too large")]
+    TooLarge,
+}
 
 impl FromStr for Rational {
     type Err = ParseRationalError;
@@ -316,10 +393,15 @@ impl FromStr for Rational {
     fn from_str(number: &str) -> Result<Self, Self::Err> {
         let mut dot = false;
         let mut init = false;
-        let mut dots = 0u32;
+        // Digits after the dot.
+        let mut dots = 0i64;
+        // Zeros read but not yet multiplied into `mantissa`, so that trailing
+        // zeros only move the exponent.
+        let mut zeros = 0i64;
+        let mut exp = 0i64;
 
-        let mut out = BigRational::new(0u32.into(), 1u32.into());
-        let ten = &BigInt::from(10u32);
+        let mut mantissa = BigInt::zero();
+        let ten = Rational::integer(10);
 
         let mut it = number.bytes().peekable();
 
@@ -338,12 +420,28 @@ impl FromStr for Rational {
                 b'0'..=b'9' => {
                     init = true;
 
-                    let c = u32::from(b.saturating_sub(b'0'));
-                    out *= ten;
-                    out += BigInt::from(c);
-
                     if dot {
-                        dots = dots.checked_add(1).context(Message)?;
+                        dots = dots.checked_add(1).context(Message::TooLarge)?;
+                    }
+
+                    if b == b'0' {
+                        zeros = zeros.checked_add(1).context(Message::TooLarge)?;
+                        continue;
+                    }
+
+                    if !mantissa.is_zero() {
+                        let shift = zeros.checked_add(1).context(Message::TooLarge)?;
+                        let shift = ten
+                            .bounded_pow(&BigInt::from(shift))
+                            .map_err(|_| Message::TooLarge)?;
+                        mantissa *= shift.numer();
+                    }
+
+                    zeros = 0;
+                    mantissa += BigInt::from(b.saturating_sub(b'0'));
+
+                    if mantissa.bits() > MAX_BITS {
+                        return Err(Message::TooLarge.into());
                     }
                 }
                 b'.' if !dot => {
@@ -357,47 +455,54 @@ impl FromStr for Rational {
                         false
                     };
 
-                    let mut exp = 0u32;
-                    let mut init = false;
-
                     for b in it {
-                        match b {
-                            // Ignore leading zeros.
-                            b'0' if !init => {
-                                continue;
-                            }
-                            b'0'..=b'9' => {
-                                init = true;
-                                let n = u32::from(b.saturating_sub(b'0'));
+                        let n = match b {
+                            b'0'..=b'9' => i64::from(b.saturating_sub(b'0')),
+                            _ => return Err(Message::Illegal.into()),
+                        };
 
-                                exp = match exp.checked_mul(10).and_then(|exp| exp.checked_add(n)) {
-                                    Some(exp) => exp,
-                                    None => return Err(Message.into()),
-                                };
-                            }
-                            _ => {
-                                return Err(Message.into());
-                            }
-                        }
+                        exp = exp
+                            .checked_mul(10)
+                            .and_then(|exp| exp.checked_add(n))
+                            .context(Message::TooLarge)?;
                     }
 
                     if neg {
-                        out /= ten.pow(exp);
-                    } else {
-                        out *= ten.pow(exp);
+                        exp = exp.saturating_neg();
                     }
 
                     break;
                 }
                 _ => {
-                    return Err(Message.into());
+                    return Err(Message::Illegal.into());
                 }
             }
         }
 
-        out /= ten.pow(dots);
-        let out = if neg { -out } else { out };
-        Ok(Rational { rational: out })
+        if mantissa.is_zero() {
+            return Ok(Rational::integer(0));
+        }
+
+        let exp = zeros
+            .checked_sub(dots)
+            .and_then(|n| n.checked_add(exp))
+            .context(Message::TooLarge)?;
+
+        let scale = ten
+            .bounded_pow(&BigInt::from(exp))
+            .map_err(|_| Message::TooLarge)?;
+
+        let mantissa = if neg { -mantissa } else { mantissa };
+
+        let out = Rational {
+            rational: BigRational::from_integer(mantissa) * scale.rational,
+        };
+
+        if out.is_too_large() {
+            return Err(Message::TooLarge.into());
+        }
+
+        Ok(out)
     }
 }
 

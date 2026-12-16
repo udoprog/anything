@@ -90,7 +90,7 @@ fn value(p: &mut Parser<'_>, skip: Skip) -> Result<Option<Checkpoint<PointerU32>
                 p.skip(skip)?;
                 p.bump_node(WORD)?;
                 skip = p.count_skip();
-                words += 1;
+                words = words.saturating_add(1);
             }
 
             if words > 1 {

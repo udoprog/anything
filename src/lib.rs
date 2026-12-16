@@ -31,6 +31,20 @@
 //! without the hassle of having to go online for your answers.
 
 #![deny(missing_docs)]
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::arithmetic_side_effects,
+        clippy::expect_used,
+        clippy::indexing_slicing,
+        clippy::panic,
+        clippy::string_slice,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
 
 mod compound;
 mod config;
@@ -49,7 +63,7 @@ mod unit;
 mod unit_parser;
 pub mod units;
 
-pub use self::compound::Compound;
+pub use self::compound::{Compound, UpdateError};
 pub use self::db::{Constant, Db, Error as DbError, Source};
 pub use self::error::Error;
 pub use self::numeric::Numeric;

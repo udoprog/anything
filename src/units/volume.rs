@@ -6,9 +6,7 @@ use crate::unit::{Conversion, ConversionFraction, Derived, DerivedVtable, Unit};
 pub static LITRE: Derived = Derived {
     id: crate::generated::ids::LITRE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, _| write!(f, "l"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1,
@@ -21,9 +19,7 @@ pub static LITRE: Derived = Derived {
 pub static CUBIC_CENTIMETER: Derived = Derived {
     id: crate::generated::ids::CUBIC_CENTIMETER,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, _| write!(f, "cc"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1,
@@ -36,9 +32,7 @@ pub static CUBIC_CENTIMETER: Derived = Derived {
 pub static GALLON: Derived = Derived {
     id: crate::generated::ids::GALLON,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "gallons")
@@ -57,9 +51,7 @@ pub static GALLON: Derived = Derived {
 pub static PINT: Derived = Derived {
     id: crate::generated::ids::PINT,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "pints")
@@ -78,9 +70,7 @@ pub static PINT: Derived = Derived {
 pub static QUART: Derived = Derived {
     id: crate::generated::ids::QUART,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "quarts")
@@ -99,9 +89,7 @@ pub static QUART: Derived = Derived {
 pub static CUP: Derived = Derived {
     id: crate::generated::ids::CUP,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "cups")
@@ -120,9 +108,7 @@ pub static CUP: Derived = Derived {
 pub static GILL: Derived = Derived {
     id: crate::generated::ids::GILL,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "gills")
@@ -141,9 +127,7 @@ pub static GILL: Derived = Derived {
 pub static FLUID_OUNCE: Derived = Derived {
     id: crate::generated::ids::FLUID_OUNCE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "fl ozs")
@@ -162,9 +146,7 @@ pub static FLUID_OUNCE: Derived = Derived {
 pub static TABLE_SPOON: Derived = Derived {
     id: crate::generated::ids::TABLE_SPOON,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "tbsps")
@@ -183,9 +165,7 @@ pub static TABLE_SPOON: Derived = Derived {
 pub static TEA_SPOON: Derived = Derived {
     id: crate::generated::ids::TEA_SPOON,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 3);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(3)?),
         format: |f, pl| {
             if pl {
                 write!(f, "tsps")

@@ -34,7 +34,8 @@ pub enum Unit {
 }
 
 impl Unit {
-    /// Populate powers for the current unit.
+    /// Populate powers for the current unit, returning whether it is a derived
+    /// unit. Returns `None` if a power does not fit in an [i32].
     ///
     /// ```
     /// use anything::Unit;
@@ -46,15 +47,16 @@ impl Unit {
     ///
     /// assert_eq!(powers.get(Unit::Second), Some(-1));
     /// ```
-    pub fn powers(self, powers: &mut Powers, power: i32) -> bool {
+    #[must_use = "not all powers are populated if they overflow"]
+    pub fn powers(self, powers: &mut Powers, power: i32) -> Option<bool> {
         match self {
             Unit::Derived(derived) => {
-                (derived.vtable.powers)(powers, power);
-                true
+                (derived.vtable.powers)(powers, power)?;
+                Some(true)
             }
             unit => {
-                powers.insert(unit, power);
-                false
+                powers.insert(unit, power)?;
+                Some(false)
             }
         }
     }
@@ -91,12 +93,11 @@ impl Unit {
         }
     }
 
-    pub(crate) fn display<'a>(&'a self, data: &'a State, pluralize: bool, n: i32) -> Display<'a> {
+    pub(crate) fn display<'a>(&'a self, data: &'a State, pluralize: bool) -> Display<'a> {
         Display {
             unit: self,
             data,
             pluralize,
-            n,
         }
     }
 }
@@ -108,12 +109,12 @@ pub(crate) struct Display<'a> {
     unit: &'a Unit,
     data: &'a State,
     pluralize: bool,
-    n: i32,
 }
 
 impl fmt::Display for Display<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (prefix, extra) = Prefix::find(self.data.prefix + self.unit.prefix_bias());
+        let (prefix, extra) =
+            Prefix::find(self.data.prefix.saturating_add(self.unit.prefix_bias()));
 
         if extra == 0 {
             write!(f, "{prefix}")?;
@@ -123,7 +124,7 @@ impl fmt::Display for Display<'_> {
 
         self.unit.format_suffix(f, self.pluralize)?;
 
-        let mut power = (self.data.power * self.n) as u32;
+        let mut power = self.data.power.unsigned_abs();
 
         if power != 1 {
             if power < 10 {
@@ -150,9 +151,9 @@ impl fmt::Display for Display<'_> {
 #[derive(Clone, Copy)]
 pub struct ConversionMethods {
     /// A conversion to kelvin from a given unit.
-    pub to: fn(&mut Rational),
+    pub to: fn(&mut Rational) -> Option<()>,
     /// Perform a conversion from kelvin to a given unit.
-    pub from: fn(&mut Rational),
+    pub from: fn(&mut Rational) -> Option<()>,
 }
 
 /// A straigt up conversion factor.
@@ -171,8 +172,8 @@ pub enum Conversion {
 
 /// The vtable for a derived unit.
 pub struct DerivedVtable {
-    /// Populate base powers.
-    pub powers: fn(&mut Powers, i32),
+    /// Populate base powers, or `None` if a power overflows.
+    pub powers: fn(&mut Powers, i32) -> Option<()>,
     /// Format the unit.
     pub format: fn(&mut fmt::Formatter<'_>, bool) -> fmt::Result,
     /// Access conversion functions.

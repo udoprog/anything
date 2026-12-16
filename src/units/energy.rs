@@ -7,9 +7,9 @@ pub static JOULE: Derived = Derived {
     id: crate::generated::ids::JOULE,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -2);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "J"),
         conversion: None,

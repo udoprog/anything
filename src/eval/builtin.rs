@@ -80,14 +80,19 @@ pub(crate) fn round(range: Span<u32>, arguments: Vec<Numeric>) -> Result<Numeric
     } else if second == 0 {
         first.value.round()
     } else {
-        let ten = Rational::new(10u32, 1u32).pow(second);
+        let ten = Rational::integer(10)
+            .checked_pow(second)
+            .ok_or_else(|| Error::new(range, DivideByZero))?;
+
         first.value *= &ten;
-        let mut value = first.value.round();
-        value /= &ten;
-        value
+
+        first
+            .value
+            .round()
+            .checked_div(&ten)
+            .ok_or_else(|| Error::new(range, DivideByZero))?
     };
 
-    debug_assert!(value.denom().is_one());
     Ok(Numeric::new(value, first.unit))
 }
 
@@ -95,7 +100,6 @@ pub(crate) fn round(range: Span<u32>, arguments: Vec<Numeric>) -> Result<Numeric
 pub(crate) fn floor(range: Span<u32>, arguments: Vec<Numeric>) -> Result<Numeric> {
     let first = one(range, arguments)?;
     let value = first.value.floor();
-    debug_assert!(value.denom().is_one());
     Ok(Numeric::new(value, first.unit))
 }
 
@@ -103,6 +107,5 @@ pub(crate) fn floor(range: Span<u32>, arguments: Vec<Numeric>) -> Result<Numeric
 pub(crate) fn ceil(range: Span<u32>, arguments: Vec<Numeric>) -> Result<Numeric> {
     let first = one(range, arguments)?;
     let value = first.value.ceil();
-    debug_assert!(value.denom().is_one());
     Ok(Numeric::new(value, first.unit))
 }

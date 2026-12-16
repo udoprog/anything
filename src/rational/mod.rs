@@ -20,14 +20,30 @@ pub struct Rational {
 }
 
 impl Rational {
-    /// Construct a new rational number.
-    pub fn new<N, D>(numer: N, denom: D) -> Self
+    /// Construct a new rational number. Returns `None` if `denom` is zero.
+    pub fn new<N, D>(numer: N, denom: D) -> Option<Self>
     where
         N: Into<BigInt>,
         D: Into<BigInt>,
     {
+        let denom = denom.into();
+
+        if denom.is_zero() {
+            return None;
+        }
+
+        Some(Self {
+            rational: BigRational::new(numer.into(), denom),
+        })
+    }
+
+    /// Construct a whole number.
+    pub fn integer<N>(value: N) -> Self
+    where
+        N: Into<BigInt>,
+    {
         Self {
-            rational: num::BigRational::new(numer.into(), denom.into()),
+            rational: BigRational::from_integer(value.into()),
         }
     }
 
@@ -52,15 +68,26 @@ impl Rational {
         Some(Self { rational })
     }
 
-    /// Returns the reciprocal.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the `Ratio` is zero.
-    pub fn recip(self) -> Self {
-        Self {
-            rational: self.rational.recip(),
+    /// Returns the reciprocal, or `None` if this is zero.
+    pub fn checked_recip(&self) -> Option<Self> {
+        if self.rational.is_zero() {
+            return None;
         }
+
+        Some(Self {
+            rational: self.rational.recip(),
+        })
+    }
+
+    /// Divide by `rhs`, or `None` if `rhs` is zero.
+    pub fn checked_div(&self, rhs: &Self) -> Option<Self> {
+        if rhs.rational.is_zero() {
+            return None;
+        }
+
+        Some(Self {
+            rational: &self.rational / &rhs.rational,
+        })
     }
 
     /// Format this rational number.
@@ -68,15 +95,16 @@ impl Rational {
         Display::new(&self.rational, spec)
     }
 
-    /// Raises the `Ratio` to the power of an exponent.
-    #[inline]
-    pub fn pow(&self, expon: i32) -> Rational
-    where
-        for<'a> &'a BigInt: Pow<u32, Output = BigInt>,
-    {
-        Self {
-            rational: Pow::pow(&self.rational, expon),
+    /// Raise to the power of `expon`, or `None` if this is zero and `expon` is
+    /// negative.
+    pub fn checked_pow(&self, expon: i32) -> Option<Self> {
+        if expon < 0 && self.rational.is_zero() {
+            return None;
         }
+
+        Some(Self {
+            rational: Pow::pow(&self.rational, expon),
+        })
     }
 
     /// Round the current rational to it's closest whole number.
@@ -125,36 +153,6 @@ impl ops::Sub<Rational> for Rational {
     fn sub(self, rhs: Rational) -> Self::Output {
         Self {
             rational: self.rational - rhs.rational,
-        }
-    }
-}
-
-impl ops::Div<Rational> for Rational {
-    type Output = Rational;
-
-    fn div(self, rhs: Rational) -> Self::Output {
-        Self {
-            rational: self.rational / rhs.rational,
-        }
-    }
-}
-
-impl ops::Div<&Rational> for Rational {
-    type Output = Rational;
-
-    fn div(self, rhs: &Rational) -> Self::Output {
-        Self {
-            rational: self.rational / &rhs.rational,
-        }
-    }
-}
-
-impl ops::Div<&Rational> for &Rational {
-    type Output = Rational;
-
-    fn div(self, rhs: &Rational) -> Self::Output {
-        Rational {
-            rational: &self.rational / &rhs.rational,
         }
     }
 }
@@ -222,18 +220,6 @@ impl ops::MulAssign<Rational> for Rational {
 impl ops::MulAssign<&Rational> for Rational {
     fn mul_assign(&mut self, rhs: &Rational) {
         self.rational *= &rhs.rational;
-    }
-}
-
-impl ops::DivAssign<Rational> for Rational {
-    fn div_assign(&mut self, rhs: Rational) {
-        self.rational /= rhs.rational;
-    }
-}
-
-impl ops::DivAssign<&Rational> for Rational {
-    fn div_assign(&mut self, rhs: &Rational) {
-        self.rational /= &rhs.rational;
     }
 }
 
@@ -360,7 +346,7 @@ impl FromStr for Rational {
                 b'0'..=b'9' => {
                     init = true;
 
-                    let c = (b - b'0') as u32;
+                    let c = u32::from(b.saturating_sub(b'0'));
                     out *= ten;
                     out += BigInt::from(c);
 
@@ -390,7 +376,7 @@ impl FromStr for Rational {
                             }
                             b'0'..=b'9' => {
                                 init = true;
-                                let n = (b - b'0') as u32;
+                                let n = u32::from(b.saturating_sub(b'0'));
 
                                 exp = match exp.checked_mul(10).and_then(|exp| exp.checked_add(n)) {
                                     Some(exp) => exp,

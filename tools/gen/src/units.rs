@@ -196,7 +196,7 @@ pub fn parser(doc: &Doc) -> rust::Tokens {
         $("/// Generated unit parsing function")
         pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
             let mut lexer = Combined::lexer(s);
-            let mut prefix = 0;
+            let mut prefix = 0i32;
 
             loop {
                 let Ok(token) = lexer.next()? else {
@@ -206,7 +206,7 @@ pub fn parser(doc: &Doc) -> rust::Tokens {
                 let unit = match token {
                     $(for u in &productive_units join($['\r']) =>
                         Combined::$(u.variant()) => {
-                            $(if let Some(bias) = u.prefix_bias() => prefix += $bias;)
+                            $(if let Some(bias) = u.prefix_bias() => prefix = prefix.saturating_add($bias);)
                             $(u.display(unit, units))
                         }
                     )
@@ -214,11 +214,11 @@ pub fn parser(doc: &Doc) -> rust::Tokens {
                         Combined::$(&p.variant) => {
                             $(if let Some(u) = suffix_units.get(&p.variant) {
                                 if lexer.remainder().is_empty() {
-                                    $(if let Some(bias) = u.prefix_bias() => prefix += $bias;)
+                                    $(if let Some(bias) = u.prefix_bias() => prefix = prefix.saturating_add($bias);)
                                     return Some(("", prefix, $(u.display(unit, units))));
                                 }$['\n']
                             })
-                            prefix += $prefix::$(&p.prefix);
+                            prefix = prefix.saturating_add($prefix::$(&p.prefix));
                             break;
                         }
                     )
@@ -240,7 +240,7 @@ pub fn parser(doc: &Doc) -> rust::Tokens {
                 match token {
                     $(for u in &doc.units join($['\r']) {
                         Units::$(u.variant()) => {
-                            $(if let Some(bias) = u.prefix_bias() => prefix += $bias;)
+                            $(if let Some(bias) = u.prefix_bias() => prefix = prefix.saturating_add($bias);)
                             break $(u.display(unit, units));
                         }
                     })

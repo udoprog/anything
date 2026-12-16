@@ -1,3 +1,18 @@
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::arithmetic_side_effects,
+        clippy::expect_used,
+        clippy::indexing_slicing,
+        clippy::panic,
+        clippy::string_slice,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
+
 use anything::rational::DisplaySpec;
 use because::Context as _;
 use codespan_reporting::diagnostic::{Diagnostic, Label};
@@ -55,7 +70,10 @@ struct Opts {
 fn main() -> ExitCode {
     let opts = Opts::from_args();
 
-    pretty_env_logger::init();
+    if let Err(error) = pretty_env_logger::try_init() {
+        let _ = writeln!(io::stderr(), "Error: initializing logging: {error}");
+        return ExitCode::FAILURE;
+    }
 
     match run(opts) {
         Ok(()) => ExitCode::SUCCESS,

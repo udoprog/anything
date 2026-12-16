@@ -113,8 +113,8 @@ impl<'a> Query<'a> {
     }
 
     /// Lookup the source corresponding to the given range.
-    pub(crate) fn source(&self, span: Span<u32>) -> &'a str {
-        &self.source[span.range()]
+    pub(crate) fn source(&self, span: Span<u32>) -> Result<&'a str, Error> {
+        crate::eval::source_of(self.source, span)
     }
 }
 

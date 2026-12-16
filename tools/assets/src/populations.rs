@@ -61,7 +61,7 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
         return Err(Error::from(Message::IndexOrder));
     }
 
-    let thousand = Rational::new(1000u32, 1u32);
+    let thousand = Rational::integer(1000u32);
 
     let mut last_years = HashMap::<String, (u32, Rational)>::new();
 
@@ -79,14 +79,14 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
             continue;
         };
 
-        let mut population = Rational::new(0u32, 1u32);
+        let mut population = Rational::integer(0u32);
 
         for index in first_index..=last_index {
             let Some(Data::Float(value)) = row.get(index) else {
                 continue;
             };
 
-            population += Rational::new(*value as u64, 1u32) * &thousand;
+            population += Rational::integer(*value as u64) * &thousand;
         }
 
         let mut names = Vec::new();
@@ -104,7 +104,7 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
 
         let last_year = last_years
             .entry(region.to_string())
-            .or_insert_with(|| (0, Rational::new(0u32, 1u32)));
+            .or_insert_with(|| (0, Rational::integer(0u32)));
 
         if year > last_year.0 {
             *last_year = (year, population);

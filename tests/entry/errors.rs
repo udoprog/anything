@@ -40,3 +40,38 @@ fn test_parse_rational() {
     let e = "1x".parse::<Rational>().unwrap_err();
     assert_eq!(e.to_string(), "illegal numeric value");
 }
+
+#[test]
+fn test_divide_by_zero_power() {
+    let e = error("0^-1");
+    assert_eq!(format!("{e:#}"), "divide by zero");
+    assert_eq!(e.range(), 0..4);
+}
+
+#[test]
+fn test_unit_power_overflow() {
+    for expr in [
+        // Negating the power of a divided unit.
+        "1m/s^-2147483648",
+        // Adding to the power of a repeated unit.
+        "1m^2147483647 m",
+        // Adding the powers of a product.
+        "1m^2147483647 * 1m",
+        // Scaling the powers of a derived unit.
+        "1W^2000000000 to m",
+        // Raising a prefix to the power of its unit.
+        "1km^2000000000 to m^2000000000",
+    ] {
+        let e = error(expr);
+        assert_eq!(format!("{e:#}"), "unit power is out of range", "{expr}");
+    }
+}
+
+#[test]
+fn test_rational_zero() {
+    let zero = Rational::integer(0);
+    assert_eq!(Rational::new(1, 0), None);
+    assert_eq!(zero.checked_recip(), None);
+    assert_eq!(zero.checked_pow(-1), None);
+    assert_eq!(Rational::integer(1).checked_div(&zero), None);
+}

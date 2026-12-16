@@ -6,9 +6,7 @@ use crate::unit::{Conversion, ConversionFraction, Derived, DerivedVtable, Unit};
 pub static TONNE: Derived = Derived {
     id: crate::generated::ids::TONNE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, pluralize| {
             if pluralize {
                 write!(f, "tons")
@@ -27,9 +25,7 @@ pub static TONNE: Derived = Derived {
 pub static DALTON: Derived = Derived {
     id: crate::generated::ids::DALTON,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "Da"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 332107813321,
@@ -42,9 +38,7 @@ pub static DALTON: Derived = Derived {
 pub static GRAIN: Derived = Derived {
     id: crate::generated::ids::GRAIN,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "gr"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 6479891,
@@ -57,9 +51,7 @@ pub static GRAIN: Derived = Derived {
 pub static DRACHM: Derived = Derived {
     id: crate::generated::ids::DRACHM,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "dr"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 17718451953125,
@@ -72,9 +64,7 @@ pub static DRACHM: Derived = Derived {
 pub static OUNCE: Derived = Derived {
     id: crate::generated::ids::OUNCE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "oz"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 28349523125,
@@ -87,9 +77,7 @@ pub static OUNCE: Derived = Derived {
 pub static POUND: Derived = Derived {
     id: crate::generated::ids::POUND,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "lb"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 45359237,
@@ -102,9 +90,7 @@ pub static POUND: Derived = Derived {
 pub static STONE: Derived = Derived {
     id: crate::generated::ids::STONE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "st"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 635029318,
@@ -117,9 +103,7 @@ pub static STONE: Derived = Derived {
 pub static QUARTER: Derived = Derived {
     id: crate::generated::ids::QUARTER,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "qr"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1270058636,
@@ -132,9 +116,7 @@ pub static QUARTER: Derived = Derived {
 pub static HUNDREDWEIGHT: Derived = Derived {
     id: crate::generated::ids::HUNDREDWEIGHT,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "hundredweight"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 5080234544,
@@ -147,9 +129,7 @@ pub static HUNDREDWEIGHT: Derived = Derived {
 pub static TON: Derived = Derived {
     id: crate::generated::ids::TON,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "t"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 10160469088,
@@ -162,9 +142,7 @@ pub static TON: Derived = Derived {
 pub static SLUG: Derived = Derived {
     id: crate::generated::ids::SLUG,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-        },
+        powers: |powers, p| powers.insert(Unit::KiloGram, p),
         format: |f, _| write!(f, "slug"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1459390294,

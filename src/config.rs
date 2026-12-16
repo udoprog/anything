@@ -64,7 +64,7 @@ impl Config {
                 hash.write(&name.len().to_le_bytes());
                 hash.write(name);
                 hash.write(&content.data.len().to_le_bytes());
-                hash.write(&content.metadata.sha256_hash()[..]);
+                hash.write(&content.metadata.sha256_hash());
             }
         }
 

@@ -33,6 +33,8 @@ pub(crate) enum Message {
     CompressingDatabase,
     #[message("parsing {name}")]
     Deserializing { name: &'static str },
+    #[message("divide by zero")]
+    DivideByZero,
     #[message("parsing number `{number}`")]
     ParsingNumber { number: &'static str },
     #[message("parsing unit `{unit}`")]

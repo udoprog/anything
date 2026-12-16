@@ -6,9 +6,7 @@ use crate::unit::{Conversion, ConversionFraction, Derived, DerivedVtable, Unit};
 pub static AU: Derived = Derived {
     id: crate::generated::ids::AU,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "au"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 149597870700,
@@ -21,9 +19,7 @@ pub static AU: Derived = Derived {
 pub static FATHOM: Derived = Derived {
     id: crate::generated::ids::FATHOM,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "ftm"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1852,
@@ -36,9 +32,7 @@ pub static FATHOM: Derived = Derived {
 pub static CABLE: Derived = Derived {
     id: crate::generated::ids::CABLE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, pluralize| {
             if pluralize {
                 write!(f, "cables")
@@ -57,9 +51,7 @@ pub static CABLE: Derived = Derived {
 pub static NAUTICAL_MILE: Derived = Derived {
     id: crate::generated::ids::NAUTICAL_MILE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "NM"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1852,
@@ -72,9 +64,7 @@ pub static NAUTICAL_MILE: Derived = Derived {
 pub static LINK: Derived = Derived {
     id: crate::generated::ids::LINK,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, pluralize| {
             if pluralize {
                 write!(f, "links")
@@ -93,9 +83,7 @@ pub static LINK: Derived = Derived {
 pub static ROD: Derived = Derived {
     id: crate::generated::ids::ROD,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "rd"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 50292,
@@ -108,9 +96,7 @@ pub static ROD: Derived = Derived {
 pub static THOU: Derived = Derived {
     id: crate::generated::ids::THOU,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "th"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 254,
@@ -123,9 +109,7 @@ pub static THOU: Derived = Derived {
 pub static BARLEYCORN: Derived = Derived {
     id: crate::generated::ids::BARLEYCORN,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "Bc"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 254,
@@ -138,9 +122,7 @@ pub static BARLEYCORN: Derived = Derived {
 pub static INCH: Derived = Derived {
     id: crate::generated::ids::INCH,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "in"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 254,
@@ -153,9 +135,7 @@ pub static INCH: Derived = Derived {
 pub static HAND: Derived = Derived {
     id: crate::generated::ids::HAND,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "hand"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1016,
@@ -168,9 +148,7 @@ pub static HAND: Derived = Derived {
 pub static FOOT: Derived = Derived {
     id: crate::generated::ids::FOOT,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "ft"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 3048,
@@ -183,9 +161,7 @@ pub static FOOT: Derived = Derived {
 pub static YARD: Derived = Derived {
     id: crate::generated::ids::YARD,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "yd"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 9144,
@@ -198,9 +174,7 @@ pub static YARD: Derived = Derived {
 pub static CHAIN: Derived = Derived {
     id: crate::generated::ids::CHAIN,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "ch"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 201168,
@@ -213,9 +187,7 @@ pub static CHAIN: Derived = Derived {
 pub static FURLONG: Derived = Derived {
     id: crate::generated::ids::FURLONG,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "fur"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 201168,
@@ -228,9 +200,7 @@ pub static FURLONG: Derived = Derived {
 pub static MILE: Derived = Derived {
     id: crate::generated::ids::MILE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "mi"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 1609344,
@@ -243,9 +213,7 @@ pub static MILE: Derived = Derived {
 pub static LEAGUE: Derived = Derived {
     id: crate::generated::ids::LEAGUE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p),
         format: |f, _| write!(f, "lea"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 4828032,

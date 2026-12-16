@@ -213,7 +213,7 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn nth(&mut self, skip: Skip, n: usize) -> Syntax {
-        match self.get(skip.0 + n) {
+        match self.get(skip.0.saturating_add(n)) {
             Some(t) => t.kind,
             None => EOF,
         }
@@ -232,7 +232,7 @@ impl<'a> Parser<'a> {
         let mut n = 0;
 
         while let Some(WHITESPACE) = self.get(n).map(|t| t.kind) {
-            n += 1;
+            n = n.saturating_add(1);
         }
 
         Skip(n)

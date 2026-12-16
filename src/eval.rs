@@ -3,7 +3,7 @@ use num::{Signed, Zero};
 use syntree::node::Children;
 use syntree::{FlavorDefault, Node, Span};
 
-use crate::compound::{Compound, CompoundError};
+use crate::compound::{Compound, UpdateError};
 use crate::error::{Error, Message};
 use crate::numeric::Numeric;
 use crate::query::Description;
@@ -35,6 +35,13 @@ pub(crate) fn builtin(name: &str) -> Option<BuiltIn> {
     };
 
     Some(builtin)
+}
+
+/// The part of `source` covered by `span`.
+pub(crate) fn source_of(source: &str, span: Span<u32>) -> Result<&str> {
+    source
+        .get(span.range())
+        .ok_or_else(|| Error::new(span, BadSpan))
 }
 
 /// A context.
@@ -71,13 +78,7 @@ fn add(span: Span<u32>, a: Numeric, mut b: Numeric) -> Result<Numeric> {
                 rhs: b.unit,
             },
         )),
-        Err(CompoundError) => Err(Error::new(
-            span,
-            ConversionNotPossible {
-                from: a.unit,
-                to: b.unit,
-            },
-        )),
+        Err(e) => Err(Error::new(span, e.into_message(a.unit, b.unit))),
     }
 }
 
@@ -92,54 +93,29 @@ fn sub(span: Span<u32>, a: Numeric, mut b: Numeric) -> Result<Numeric> {
                 rhs: b.unit,
             },
         )),
-        Err(CompoundError) => Err(Error::new(
-            span,
-            ConversionNotPossible {
-                from: a.unit,
-                to: b.unit,
-            },
-        )),
+        Err(e) => Err(Error::new(span, e.into_message(a.unit, b.unit))),
     }
 }
 
 fn div(span: Span<u32>, mut a: Numeric, mut b: Numeric) -> Result<Numeric> {
     let unit = match a.unit.mul(&b.unit, -1, &mut a.value, &mut b.value) {
         Ok(unit) => unit,
-        Err(CompoundError) => {
-            return Err(Error::new(
-                span,
-                ConversionNotPossible {
-                    from: a.unit,
-                    to: b.unit,
-                },
-            ))
-        }
+        Err(e) => return Err(Error::new(span, e.into_message(a.unit, b.unit))),
     };
 
-    if a.value.denom().is_zero() || b.value.numer().is_zero() {
-        return Err(Error::new(span, DivideByZero));
-    }
+    let value = a
+        .value
+        .checked_div(&b.value)
+        .ok_or_else(|| Error::new(span, DivideByZero))?;
 
-    Ok(Numeric::new(a.value / b.value, unit))
+    Ok(Numeric::new(value, unit))
 }
 
 fn mul(span: Span<u32>, mut a: Numeric, mut b: Numeric) -> Result<Numeric> {
     let unit = match a.unit.mul(&b.unit, 1, &mut a.value, &mut b.value) {
         Ok(unit) => unit,
-        Err(CompoundError) => {
-            return Err(Error::new(
-                span,
-                ConversionNotPossible {
-                    from: a.unit,
-                    to: b.unit,
-                },
-            ))
-        }
+        Err(e) => return Err(Error::new(span, e.into_message(a.unit, b.unit))),
     };
-
-    if a.value.denom().is_zero() || b.value.denom().is_zero() {
-        return Err(Error::new(span, DivideByZero));
-    }
 
     Ok(Numeric::new(a.value * b.value, unit))
 }
@@ -154,19 +130,22 @@ fn pow(span: Span<u32>, base: Numeric, pow: Numeric) -> Result<Numeric> {
     }
 
     if pow.value.is_zero() {
-        return Ok(Numeric::new(Rational::new(1, 1), base.unit));
+        return Ok(Numeric::new(Rational::integer(1), base.unit));
     }
 
-    if base.value.is_zero() {
+    if base.value.is_zero() && pow.value.numer().is_positive() {
         return Ok(Numeric::new(base.value, base.unit));
     }
 
-    let mut value = Rational::new(1, 1);
+    let mut value = Rational::integer(1);
     let mut pow = pow.value.numer().clone();
     let sign = pow.signum();
 
     let b = match sign.sign() {
-        Sign::Minus => base.value.recip(),
+        Sign::Minus => base
+            .value
+            .checked_recip()
+            .ok_or_else(|| Error::new(span, DivideByZero))?,
         _ => base.value,
     };
 
@@ -184,14 +163,14 @@ pub(crate) fn unit(
     mut nodes: Children<'_, Syntax, FlavorDefault>,
     _bias: Bias,
 ) -> Result<Compound> {
-    let mut current = 1;
+    let mut current: i32 = 1;
     let mut compound = Compound::default();
     let mut last = None;
 
     while let Some(node) = nodes.next_node() {
         match node.value() {
             NUMBER => {
-                let power = str::parse::<i32>(&source[node.range()])
+                let power = str::parse::<i32>(source_of(source, *node.span())?)
                     .context(BadNumber)
                     .map_err(|error| error.with_range(node.span().range()))?;
 
@@ -200,7 +179,7 @@ pub(crate) fn unit(
                 }
             }
             WORD => {
-                let unit = &source[node.range()];
+                let unit = source_of(source, *node.span())?;
                 let mut parser = UnitParser::new(unit);
 
                 while let Some(result) = parser.next().transpose() {
@@ -214,15 +193,17 @@ pub(crate) fn unit(
                         }
                     };
 
-                    if let Err(expected) = compound.update(name, current, prefix) {
-                        return Err(Error::new(
-                            *node.span(),
-                            PrefixMismatch {
+                    if let Err(error) = compound.update(name, current, prefix) {
+                        let message = match error {
+                            UpdateError::PrefixMismatch { expected } => PrefixMismatch {
                                 unit: unit.into(),
                                 expected,
                                 actual: prefix,
                             },
-                        ));
+                            UpdateError::PowerOverflow => PowerOverflow,
+                        };
+
+                        return Err(Error::new(*node.span(), message));
                     }
 
                     last = Some(name);
@@ -233,11 +214,15 @@ pub(crate) fn unit(
                     (Some(last), Some(node)) if node.value() == NUMBER => {
                         let span = node.span();
 
-                        let power = str::parse::<i32>(&source[span.range()])
+                        let power = str::parse::<i32>(source_of(source, *span)?)
                             .context(BadNumber)
                             .map_err(|error| error.with_range(span.range()))?;
 
-                        compound.update_power(last, power * current);
+                        let power = power
+                            .checked_mul(current)
+                            .ok_or_else(|| Error::new(*span, PowerOverflow))?;
+
+                        compound.update_power(last, power);
                         continue;
                     }
                     (_, Some(node)) => (node.value(), *node.span()),
@@ -247,7 +232,7 @@ pub(crate) fn unit(
                 return Err(Error::new(span, Unexpected { kind }));
             }
             OP_DIV => {
-                current = -current;
+                current = if current == 1 { -1 } else { 1 };
             }
             WHITESPACE | OP_MUL => {}
             kind => {
@@ -275,7 +260,7 @@ impl DelayedEval<'_> {
 }
 
 fn number(q: &Query<'_>, span: Span<u32>) -> Result<Rational> {
-    str::parse::<Rational>(q.source(span))
+    str::parse::<Rational>(q.source(span)?)
         .context(ParseRationalError)
         .map_err(|error| error.with_range(span.range()))
 }
@@ -321,14 +306,8 @@ pub fn eval(
                                     },
                                 ));
                             }
-                            Err(CompoundError) => {
-                                return Err(Error::new(
-                                    *node.span(),
-                                    ConversionNotPossible {
-                                        from: lhs.unit,
-                                        to: rhs,
-                                    },
-                                ))
+                            Err(e) => {
+                                return Err(Error::new(*node.span(), e.into_message(lhs.unit, rhs)))
                             }
                         }
 
@@ -382,7 +361,7 @@ pub fn eval(
             Ok(Numeric::new(value, unit))
         }
         SENTENCE | WORD => {
-            let s = q.source(*node.span());
+            let s = q.source(*node.span())?;
 
             let m = match q
                 .db
@@ -413,9 +392,11 @@ pub fn eval(
             };
 
             let number = number(q, token.span())?;
-            let one_hundred = Rational::new(100u32, 1u32);
+            let number = number
+                .checked_div(&Rational::integer(100))
+                .ok_or_else(|| Error::new(*node.span(), DivideByZero))?;
 
-            Ok(Numeric::new(number / one_hundred, Compound::empty()))
+            Ok(Numeric::new(number, Compound::empty()))
         }
         FN_CALL => {
             let mut it = node.children().skip_tokens();
@@ -430,7 +411,7 @@ pub fn eval(
                 _ => return Err(Error::new(*node.span(), Unexpected { kind: FN_ARGUMENTS })),
             };
 
-            let name = q.source(*name.span());
+            let name = q.source(*name.span())?;
 
             let mut args = Vec::new();
 

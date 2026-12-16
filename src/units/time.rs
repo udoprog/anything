@@ -3,8 +3,8 @@
 use crate::powers::Powers;
 use crate::unit::{Conversion, ConversionFraction, Derived, DerivedVtable, Unit};
 
-fn time_powers(powers: &mut Powers, power: i32) {
-    powers.insert(Unit::Second, power);
+fn time_powers(powers: &mut Powers, power: i32) -> Option<()> {
+    powers.insert(Unit::Second, power)
 }
 
 macro_rules! time {

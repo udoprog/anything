@@ -41,36 +41,32 @@ impl<'a> Lexer<'a> {
     /// Step to the next character.
     fn step(&mut self) {
         if let Some(c) = self.source.get(self.pos..).and_then(|s| s.chars().next()) {
-            self.pos += c.len_utf8();
+            self.pos = self.pos.saturating_add(c.len_utf8());
         }
     }
 
-    fn consume_number(&mut self, mut dot: bool) -> usize {
-        let mut count = 0;
+    /// Consume the rest of a number, returning whether anything was consumed.
+    fn consume_number(&mut self, mut dot: bool) -> bool {
+        let start = self.pos;
 
         while let Some((a, b)) = self.peek2() {
             match (a, b) {
                 ('0'..='9', _) => {
                     self.step();
-                    count += 1;
                 }
                 ('.', _) if !dot => {
                     self.step();
                     dot = true;
-                    count += 1;
                 }
                 ('e' | 'E', '-' | '+' | '0'..='9') => {
                     self.step();
-                    count += 1;
 
                     if let Some('-' | '+') = self.peek() {
                         self.step();
-                        count += 1;
                     }
 
                     while let Some('0'..='9') = self.peek() {
                         self.step();
-                        count += 1;
                     }
                 }
                 _ => {
@@ -79,29 +75,27 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        count
+        self.pos > start
     }
 
-    fn consume_word(&mut self) -> usize {
-        let mut count = 0;
+    fn consume_word(&mut self) -> bool {
+        let start = self.pos;
 
         while let Some('a'..='z' | 'A'..='Z' | '0'..='9' | '°' | '\'') = self.peek() {
-            count += 1;
             self.step();
         }
 
-        count
+        self.pos > start
     }
 
-    fn consume_escaped_word(&mut self) -> usize {
-        let mut count = 0;
+    fn consume_escaped_word(&mut self) -> bool {
+        let start = self.pos;
 
         while matches!(self.peek(), Some(c) if c.is_whitespace() || c == '}') {
-            count += 1;
             self.step();
         }
 
-        count
+        self.pos > start
     }
 
     /// Consume until ws.
@@ -127,7 +121,7 @@ impl<'a> Lexer<'a> {
                 CLOSE_BRACE
             }
             _ => {
-                if self.consume_escaped_word() > 0 {
+                if self.consume_escaped_word() {
                     WORD
                 } else {
                     self.step();
@@ -167,7 +161,7 @@ impl Iterator for Lexer<'_> {
             '.' => {
                 self.step();
 
-                if self.consume_number(true) == 0 {
+                if !self.consume_number(true) {
                     ERROR
                 } else {
                     NUMBER
@@ -198,7 +192,7 @@ impl Iterator for Lexer<'_> {
             '+' => {
                 self.step();
 
-                if self.consume_number(false) > 0 {
+                if self.consume_number(false) {
                     NUMBER
                 } else {
                     PLUS
@@ -207,7 +201,7 @@ impl Iterator for Lexer<'_> {
             '-' => {
                 self.step();
 
-                if self.consume_number(false) > 0 {
+                if self.consume_number(false) {
                     NUMBER
                 } else {
                     DASH
@@ -230,9 +224,9 @@ impl Iterator for Lexer<'_> {
                 CLOSE_PAREN
             }
             _ => {
-                if self.consume_word() > 0 {
-                    match &self.source[start..self.pos] {
-                        "to" => TO,
+                if self.consume_word() {
+                    match self.source.get(start..self.pos) {
+                        Some("to") => TO,
                         _ => WORD,
                     }
                 } else {

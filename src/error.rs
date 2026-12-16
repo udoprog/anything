@@ -96,4 +96,8 @@ pub(crate) enum Message {
     IllegalPowerNonInteger,
     #[message("error when building tree")]
     TreeError,
+    #[message("syntax span out of bounds (internal error)")]
+    BadSpan,
+    #[message("unit power is out of range")]
+    PowerOverflow,
 }

@@ -18,8 +18,8 @@ pub static VELOCITY: Derived = Derived {
     id: crate::generated::ids::VELOCITY,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-            powers.insert(Unit::Second, p * -1);
+            powers.insert(Unit::Meter, p)?;
+            powers.insert(Unit::Second, p.checked_neg()?)
         },
         format: |f, _| write!(f, "v"),
         conversion: None,
@@ -31,8 +31,8 @@ pub static ACCELERATION: Derived = Derived {
     id: crate::generated::ids::ACCELERATION,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::Meter, p);
-            powers.insert(Unit::Second, p * -2);
+            powers.insert(Unit::Meter, p)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "a"),
         conversion: None,
@@ -63,9 +63,9 @@ pub static NEWTON: Derived = Derived {
     id: crate::generated::ids::NEWTON,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p);
-            powers.insert(Unit::Second, p * -2);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "N"),
         conversion: None,
@@ -77,9 +77,9 @@ pub static PASCAL: Derived = Derived {
     id: crate::generated::ids::PASCAL,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p * -1);
-            powers.insert(Unit::Second, p * -2);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p.checked_neg()?)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "Pa"),
         conversion: None,
@@ -91,9 +91,9 @@ pub static WATT: Derived = Derived {
     id: crate::generated::ids::WATT,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -3);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-3)?)
         },
         format: |f, _| write!(f, "W"),
         conversion: None,
@@ -105,8 +105,8 @@ pub static COULOMB: Derived = Derived {
     id: crate::generated::ids::COULOMB,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::Second, p);
-            powers.insert(Unit::Ampere, p);
+            powers.insert(Unit::Second, p)?;
+            powers.insert(Unit::Ampere, p)
         },
         format: |f, _| write!(f, "C"),
         conversion: None,
@@ -118,10 +118,10 @@ pub static VOLT: Derived = Derived {
     id: crate::generated::ids::VOLT,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -3);
-            powers.insert(Unit::Ampere, p * -1);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-3)?)?;
+            powers.insert(Unit::Ampere, p.checked_neg()?)
         },
         format: |f, _| write!(f, "V"),
         conversion: None,
@@ -133,10 +133,10 @@ pub static FARAD: Derived = Derived {
     id: crate::generated::ids::FARAD,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p * -1);
-            powers.insert(Unit::Meter, p * -2);
-            powers.insert(Unit::Second, p * 4);
-            powers.insert(Unit::Ampere, p * 2);
+            powers.insert(Unit::KiloGram, p.checked_neg()?)?;
+            powers.insert(Unit::Meter, p.checked_mul(-2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(4)?)?;
+            powers.insert(Unit::Ampere, p.checked_mul(2)?)
         },
         format: |f, _| write!(f, "F"),
         conversion: None,
@@ -148,10 +148,10 @@ pub static OHM: Derived = Derived {
     id: crate::generated::ids::OHM,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -3);
-            powers.insert(Unit::Ampere, p * -2);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-3)?)?;
+            powers.insert(Unit::Ampere, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "Ω"),
         conversion: None,
@@ -163,10 +163,10 @@ pub static SIEMENS: Derived = Derived {
     id: crate::generated::ids::SIEMENS,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p * -1);
-            powers.insert(Unit::Meter, p * -2);
-            powers.insert(Unit::Second, p * 3);
-            powers.insert(Unit::Ampere, p * 2);
+            powers.insert(Unit::KiloGram, p.checked_neg()?)?;
+            powers.insert(Unit::Meter, p.checked_mul(-2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(3)?)?;
+            powers.insert(Unit::Ampere, p.checked_mul(2)?)
         },
         format: |f, _| write!(f, "S"),
         conversion: None,
@@ -178,10 +178,10 @@ pub static WEBER: Derived = Derived {
     id: crate::generated::ids::WEBER,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -2);
-            powers.insert(Unit::Ampere, p * -1);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)?;
+            powers.insert(Unit::Ampere, p.checked_neg()?)
         },
         format: |f, _| write!(f, "Wb"),
         conversion: None,
@@ -193,9 +193,9 @@ pub static TESLA: Derived = Derived {
     id: crate::generated::ids::TESLA,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Second, p * -2);
-            powers.insert(Unit::Ampere, p * -1);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)?;
+            powers.insert(Unit::Ampere, p.checked_neg()?)
         },
         format: |f, _| write!(f, "T"),
         conversion: None,
@@ -207,10 +207,10 @@ pub static HENRY: Derived = Derived {
     id: crate::generated::ids::HENRY,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::KiloGram, p);
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -2);
-            powers.insert(Unit::Ampere, p * -2);
+            powers.insert(Unit::KiloGram, p)?;
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)?;
+            powers.insert(Unit::Ampere, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "H"),
         conversion: None,
@@ -221,9 +221,7 @@ pub static HENRY: Derived = Derived {
 pub static LUMEN: Derived = Derived {
     id: crate::generated::ids::LUMEN,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Candela, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Candela, p),
         format: |f, _| write!(f, "lm"),
         conversion: None,
     },
@@ -234,8 +232,8 @@ pub static LUX: Derived = Derived {
     id: crate::generated::ids::LUX,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::Candela, p);
-            powers.insert(Unit::Meter, p * -2);
+            powers.insert(Unit::Candela, p)?;
+            powers.insert(Unit::Meter, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "lx"),
         conversion: None,
@@ -246,9 +244,7 @@ pub static LUX: Derived = Derived {
 pub static BECQUEREL: Derived = Derived {
     id: crate::generated::ids::BECQUEREL,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Second, p * -1);
-        },
+        powers: |powers, p| powers.insert(Unit::Second, p.checked_neg()?),
         format: |f, _| write!(f, "Bq"),
         conversion: None,
     },
@@ -259,8 +255,8 @@ pub static GRAY: Derived = Derived {
     id: crate::generated::ids::GRAY,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -2);
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "Gy"),
         conversion: None,
@@ -272,8 +268,8 @@ pub static SIEVERT: Derived = Derived {
     id: crate::generated::ids::SIEVERT,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 2);
-            powers.insert(Unit::Second, p * -2);
+            powers.insert(Unit::Meter, p.checked_mul(2)?)?;
+            powers.insert(Unit::Second, p.checked_mul(-2)?)
         },
         format: |f, _| write!(f, "Sv"),
         conversion: None,
@@ -285,8 +281,8 @@ pub static KATAL: Derived = Derived {
     id: crate::generated::ids::KATAL,
     vtable: &DerivedVtable {
         powers: |powers, p| {
-            powers.insert(Unit::Mole, p);
-            powers.insert(Unit::Second, p * -1);
+            powers.insert(Unit::Mole, p)?;
+            powers.insert(Unit::Second, p.checked_neg()?)
         },
         format: |f, _| write!(f, "kat"),
         conversion: None,
@@ -297,9 +293,7 @@ pub static KATAL: Derived = Derived {
 pub static SPECIFIC_IMPULSE: Derived = Derived {
     id: crate::generated::ids::SPECIFIC_IMPULSE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Second, p);
-        },
+        powers: |powers, p| powers.insert(Unit::Second, p),
         format: |f, _| write!(f, "sp"),
         conversion: None,
     },

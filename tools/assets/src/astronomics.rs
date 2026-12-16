@@ -1,5 +1,5 @@
 use crate::db::Db;
-use crate::error::{Message, Result};
+use crate::error::{Error, Message, Result};
 use crate::helpers;
 use crate::{cache, db::Sources};
 use anything::{Compound, Constant, Rational, Source};
@@ -91,11 +91,11 @@ async fn download_planets(db: &mut Db) -> Result<()> {
     let planets: Vec<Planet> =
         serde_json::from_slice(&planets).context(Message::Deserializing { name: "planets" })?;
 
-    let mkm_in_au = Rational::new(1496u32, 10u32);
-    let days_in_year = Rational::new(3652u32, 10u32);
-    let mass_ratio = Rational::new(1000000000000000000000000u128, 1u32);
-    let hours_in_day = Rational::new(24u32, 1u32);
-    let two = Rational::new(2u32, 1u32);
+    let mkm_in_au = parse_number("149.6")?;
+    let days_in_year = parse_number("365.2")?;
+    let mass_ratio = Rational::integer(1000000000000000000000000u128);
+    let hours_in_day = Rational::integer(24u32);
+    let two = Rational::integer(2u32);
 
     for p in planets {
         let search_name = Box::<str>::from(p.name.to_lowercase());
@@ -105,7 +105,7 @@ async fn download_planets(db: &mut Db) -> Result<()> {
             tokens: vec![search_name.clone(), "orbit".into(), "distance".into()],
             description: format!("Orbital distance of {}", p.name).into(),
             unit: parse_unit("au")?,
-            value: p.distance_from_sun / &mkm_in_au,
+            value: divide(&p.distance_from_sun, &mkm_in_au)?,
         });
 
         db.constants.push(Constant {
@@ -113,7 +113,7 @@ async fn download_planets(db: &mut Db) -> Result<()> {
             tokens: vec![search_name.clone(), "orbital".into(), "period".into()],
             description: format!("Orbital period of {}", p.name).into(),
             unit: parse_unit("yr")?,
-            value: p.orbital_period / &days_in_year,
+            value: divide(&p.orbital_period, &days_in_year)?,
         });
 
         db.constants.push(Constant {
@@ -134,7 +134,7 @@ async fn download_planets(db: &mut Db) -> Result<()> {
             ],
             description: format!("Length of a solar day on {}", p.name).into(),
             unit: parse_unit("dy")?,
-            value: p.length_of_day / &hours_in_day,
+            value: divide(&p.length_of_day, &hours_in_day)?,
         });
 
         db.constants.push(Constant {
@@ -150,7 +150,7 @@ async fn download_planets(db: &mut Db) -> Result<()> {
             tokens: vec![search_name.clone(), "radius".into()],
             description: format!("Radius of {}", p.name).into(),
             unit: parse_unit("km")?,
-            value: &p.diameter / &two,
+            value: divide(&p.diameter, &two)?,
         });
     }
 
@@ -190,7 +190,7 @@ async fn download_satellites(db: &mut Db) -> Result<()> {
 
     let big_g = parse_number("6.6743015e-11")?;
     let kmc_to_mc = parse_number("1e9")?;
-    let two = Rational::new(2u32, 1u32);
+    let two = Rational::integer(2u32);
 
     for s in satellites {
         let search_name = Box::<str>::from(s.name.to_lowercase());
@@ -200,7 +200,7 @@ async fn download_satellites(db: &mut Db) -> Result<()> {
             tokens: vec![search_name.clone(), "mass".into()],
             description: format!("Mass of the satellite {}", s.name).into(),
             unit: parse_unit("kg")?,
-            value: s.gm * &kmc_to_mc / &big_g,
+            value: divide(&(s.gm * &kmc_to_mc), &big_g)?,
         });
 
         db.constants.push(Constant {
@@ -221,6 +221,12 @@ async fn download_satellites(db: &mut Db) -> Result<()> {
     }
 
     Ok(())
+}
+
+fn divide(value: &Rational, by: &Rational) -> Result<Rational> {
+    value
+        .checked_div(by)
+        .ok_or_else(|| Error::from(Message::DivideByZero))
 }
 
 fn parse_unit(unit: &'static str) -> Result<Compound> {

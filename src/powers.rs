@@ -91,6 +91,8 @@ impl Powers {
     /// Insert the given unit to the collection of powers.
     ///
     /// This will accumulate the specified unit onto the existing powers.
+    /// Returns `None`, leaving the collection unchanged, if the accumulated
+    /// power does not fit in an [i32].
     ///
     /// ```
     /// use anything::{Unit, Powers};
@@ -103,15 +105,19 @@ impl Powers {
     /// assert_eq!(powers.get(Unit::Meter), Some(2));
     /// assert_eq!(powers.get(Unit::Second), Some(-1));
     /// ```
-    pub fn insert(&mut self, unit: Unit, power: i32) {
+    #[must_use = "the power is not inserted if it overflows"]
+    pub fn insert(&mut self, unit: Unit, power: i32) -> Option<()> {
         match self.powers.entry(unit) {
             btree_map::Entry::Vacant(e) => {
                 e.insert(power);
             }
             btree_map::Entry::Occupied(mut e) => {
-                *e.get_mut() += power;
+                let power = e.get().checked_add(power)?;
+                e.insert(power);
             }
         }
+
+        Some(())
     }
 
     /// Iterate over all populated powers.

@@ -60,17 +60,17 @@ impl<'a> Display<'a> {
             f.write_char('.')?;
         }
 
-        let mut used = 0;
+        let mut used = 0usize;
 
         for d in (&mut it).take(self.spec.limit) {
             fmt::Display::fmt(&d, f)?;
-            used += 1;
+            used = used.saturating_add(1);
         }
 
         let dot = if it.peek().is_some() {
             true
         } else {
-            let remaining = self.spec.limit - used;
+            let remaining = self.spec.limit.saturating_sub(used);
 
             if remaining > 0 {
                 let mut it = emit(&mut rem, den);
@@ -89,7 +89,7 @@ impl<'a> Display<'a> {
             f.write_char('…')?;
         }
 
-        let exp = it.count() + used;
+        let exp = it.count().saturating_add(used);
 
         if exp > 0 {
             f.write_char('e')?;
@@ -162,12 +162,12 @@ impl fmt::Display for Display<'_> {
             }
 
             if d.is_zero() && takes_exp {
-                exp -= 1;
+                exp = exp.saturating_sub(1);
                 continue;
             }
 
             takes_exp = false;
-            n -= 1;
+            n = n.saturating_sub(1);
 
             if mem::take(&mut init) {
                 if neg {
@@ -223,19 +223,18 @@ fn emit<'a>(rem: &'a mut BigInt, den: &'a BigInt) -> impl Iterator<Item = u8> + 
         *rem -= den * &div;
 
         let div = div.to_u8()?;
-        debug_assert!(div <= 9);
         Some(div)
     })
 }
 
 /// Count the number of digits.
 fn digits(mut rem: BigInt) -> usize {
-    let mut count = 0;
+    let mut count = 0usize;
     rem /= 10u32;
 
     while !rem.is_zero() {
         rem /= 10u32;
-        count += 1;
+        count = count.saturating_add(1);
     }
 
     count

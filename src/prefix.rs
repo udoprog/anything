@@ -77,12 +77,17 @@ impl Prefix {
     /// Find the prefix matching the given power and return any extra that comes
     /// along.
     pub fn find(pow: i32) -> (Self, i32) {
-        let (p, prefix) = match PREFIXES.binary_search_by(|e| e.0.cmp(&pow)) {
-            Ok(n) => PREFIXES[n],
-            Err(n) => PREFIXES[n.saturating_sub(1)],
+        let index = match PREFIXES.binary_search_by(|e| e.0.cmp(&pow)) {
+            Ok(n) => n,
+            Err(n) => n.saturating_sub(1),
         };
 
-        (prefix, p - pow)
+        let (p, prefix) = PREFIXES
+            .get(index)
+            .copied()
+            .unwrap_or((Prefix::NONE, Prefix::None));
+
+        (prefix, p.saturating_sub(pow))
     }
 }
 

@@ -1,0 +1,1 @@
+arithmetic-side-effects-allowed = ["num::BigInt", "num::rational::Ratio", "rational::Rational"]

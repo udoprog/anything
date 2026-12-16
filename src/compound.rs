@@ -2,7 +2,7 @@ use crate::error::Message;
 use crate::powers::Powers;
 use crate::rational::Rational;
 use crate::syntax::parser::{Parser, Syntax};
-use crate::unit::{Conversion, Unit};
+use crate::unit::{Conversion, ConversionFraction, Unit};
 use crate::Error;
 use because::Context as _;
 use serde::{Deserialize, Serialize};
@@ -10,8 +10,35 @@ use std::collections::{btree_map, BTreeMap};
 use std::fmt;
 use std::iter::FromIterator;
 
+/// Why units could not be combined or converted.
+pub(crate) enum CompoundError {
+    Conversion,
+    DivideByZero,
+    PowerOverflow,
+}
+
+impl CompoundError {
+    pub(crate) fn into_message(self, from: Compound, to: Compound) -> Message {
+        match self {
+            CompoundError::Conversion => Message::ConversionNotPossible { from, to },
+            CompoundError::DivideByZero => Message::DivideByZero,
+            CompoundError::PowerOverflow => Message::PowerOverflow,
+        }
+    }
+}
+
+/// Why [Compound::update] rejected a unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub(crate) struct CompoundError;
+pub enum UpdateError {
+    /// The unit is already present with another prefix.
+    PrefixMismatch {
+        /// The prefix which is present.
+        expected: i32,
+    },
+    /// The power of the unit does not fit in an [i32].
+    PowerOverflow,
+}
 
 /// The data for a base.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -59,22 +86,17 @@ impl Compound {
         }
     }
 
-    /// Internal only function to construct a new unit.
-    ///
-    /// Caller must ensure that no names with a power of 0 are specified during
-    /// construction, otherwise certain internal invariants will not hold.
+    /// Internal only function to construct a new unit, dropping any names with
+    /// a power of 0.
     pub(crate) fn new(names: BTreeMap<Unit, State>) -> Self {
-        debug_assert!(
-            names.values().all(|s| s.power != 0),
-            "all powers of a constructed unit must be non-zero; {names:?}"
-        );
+        let mut names = names;
+        names.retain(|_, s| s.power != 0);
         Self { names }
     }
 
     /// Insert powers of the given unit, ensures that the prefix of any existing
-    /// units matches otherwise will return the prefix that was expected as
-    /// `Err(<prefix>)`.
-    pub fn update(&mut self, unit: Unit, power: i32, prefix: i32) -> Result<(), i32> {
+    /// units matches and that the resulting power is in range.
+    pub fn update(&mut self, unit: Unit, power: i32, prefix: i32) -> Result<(), UpdateError> {
         match self.names.entry(unit) {
             btree_map::Entry::Vacant(e) => {
                 e.insert(State { power, prefix });
@@ -84,10 +106,15 @@ impl Compound {
                 let state = e.get_mut();
 
                 if state.prefix != prefix {
-                    return Err(state.prefix);
+                    return Err(UpdateError::PrefixMismatch {
+                        expected: state.prefix,
+                    });
                 }
 
-                state.power += power;
+                state.power = state
+                    .power
+                    .checked_add(power)
+                    .ok_or(UpdateError::PowerOverflow)?;
 
                 if state.power == 0 {
                     e.remove_entry();
@@ -118,7 +145,9 @@ impl Compound {
 
     /// Test if this unit is an acceleration unit.
     pub fn is_acceleration(&self) -> bool {
-        let (_, bases) = self.base_units();
+        let Some((_, bases)) = self.base_units() else {
+            return false;
+        };
 
         if bases.len() != 2 {
             return false;
@@ -135,8 +164,8 @@ impl Compound {
             return Ok(true);
         }
 
-        let (_, lhs_bases) = self.base_units();
-        let (_, rhs_bases) = other.base_units();
+        let (_, lhs_bases) = self.base_units().ok_or(CompoundError::PowerOverflow)?;
+        let (_, rhs_bases) = other.base_units().ok_or(CompoundError::PowerOverflow)?;
 
         if lhs_bases.len() != rhs_bases.len() {
             return Ok(false);
@@ -154,7 +183,7 @@ impl Compound {
         }
 
         for (name, state) in &other.names {
-            *value *= Rational::new(10u32, 1u32).pow(state.prefix * state.power);
+            *value *= prefix_factor(state.prefix, state.power)?;
 
             if let Some(conversion) = name.conversion() {
                 apply_conversion(state.power, value, conversion)?;
@@ -163,10 +192,10 @@ impl Compound {
 
         for (name, state) in &self.names {
             if let Some(conversion) = name.conversion() {
-                apply_conversion(-state.power, value, conversion)?;
+                apply_conversion(negate(state.power)?, value, conversion)?;
             }
 
-            *value /= Rational::new(10u32, 1u32).pow(state.prefix * state.power);
+            *value *= prefix_factor(state.prefix, negate(state.power)?)?;
         }
 
         Ok(true)
@@ -182,11 +211,15 @@ impl Compound {
     ) -> Result<Self, CompoundError> {
         if self.is_empty() || other.is_empty() {
             let unit = if self.is_empty() {
-                other
-                    .names
-                    .iter()
-                    .map(|(unit, state)| (*unit, (state.power * n, state.prefix)))
-                    .collect()
+                let mut names = BTreeMap::new();
+
+                for (unit, state) in &other.names {
+                    let power = multiply(state.power, n)?;
+                    let prefix = state.prefix;
+                    names.insert(*unit, State { power, prefix });
+                }
+
+                Compound::new(names)
             } else {
                 self.clone()
             };
@@ -194,8 +227,8 @@ impl Compound {
             return Ok(unit);
         }
 
-        let (lhs_der, lhs_bases) = self.base_units();
-        let (rhs_der, rhs_bases) = other.base_units();
+        let (lhs_der, lhs_bases) = self.base_units().ok_or(CompoundError::PowerOverflow)?;
+        let (rhs_der, rhs_bases) = other.base_units().ok_or(CompoundError::PowerOverflow)?;
 
         let mut names = BTreeMap::new();
 
@@ -207,12 +240,12 @@ impl Compound {
             match names.entry(name) {
                 btree_map::Entry::Vacant(e) => {
                     e.insert(State {
-                        power: power * n,
+                        power: multiply(power, n)?,
                         prefix: 0,
                     });
                 }
                 btree_map::Entry::Occupied(mut e) => {
-                    e.get_mut().power += power * n;
+                    e.get_mut().power = add(e.get().power, multiply(power, n)?)?;
 
                     if e.get().power == 0 {
                         e.remove_entry();
@@ -222,7 +255,7 @@ impl Compound {
         }
 
         for (name, state) in &self.names {
-            *lhs *= Rational::new(10u32, 1u32).pow(state.prefix * state.power);
+            *lhs *= prefix_factor(state.prefix, state.power)?;
 
             if let Some(conversion) = name.conversion() {
                 apply_conversion(state.power, lhs, conversion)?;
@@ -230,7 +263,7 @@ impl Compound {
         }
 
         for (name, state) in &other.names {
-            *rhs *= Rational::new(10u32, 1u32).pow(state.prefix * state.power);
+            *rhs *= prefix_factor(state.prefix, state.power)?;
 
             if let Some(conversion) = name.conversion() {
                 apply_conversion(state.power, rhs, conversion)?;
@@ -259,18 +292,21 @@ impl Compound {
             for (unit, power, n) in der {
                 powers.clear();
 
-                if !unit.powers(&mut powers, 1) {
+                if !unit
+                    .powers(&mut powers, 1)
+                    .ok_or(CompoundError::PowerOverflow)?
+                {
                     continue;
                 }
 
-                let mod_power = match bases_match(power * n, &powers, names) {
+                let mod_power = match bases_match(multiply(power, n)?, &powers, names) {
                     Some(power) => power,
                     None => continue,
                 };
 
                 for (u, s) in &powers {
                     if let btree_map::Entry::Occupied(mut e) = names.entry(u) {
-                        e.get_mut().power -= s * mod_power;
+                        e.get_mut().power = subtract(e.get().power, multiply(s, mod_power)?)?;
 
                         if e.get().power == 0 {
                             e.remove_entry();
@@ -286,7 +322,7 @@ impl Compound {
                         });
                     }
                     btree_map::Entry::Occupied(mut e) => {
-                        e.get_mut().power += mod_power;
+                        e.get_mut().power = add(e.get().power, mod_power)?;
                     }
                 };
 
@@ -295,7 +331,7 @@ impl Compound {
                     // original factor modifier, which we apply to mod_power to
                     // get the original power back. Then we multiply by `-1`
                     // because we want to shed the multiples here.
-                    apply_conversion(-mod_power, out, conversion)?;
+                    apply_conversion(negate(mod_power)?, out, conversion)?;
                 }
             }
 
@@ -331,31 +367,33 @@ impl Compound {
             };
 
             while *cur != 0 {
-                let p = base * *cur;
-
-                if p.signum() == s.signum() && p * p.signum() <= s * s.signum() {
-                    return true;
+                // A product which overflows is larger than any `s`.
+                if let Some(p) = base.checked_mul(*cur) {
+                    if p.signum() == s.signum() && p.unsigned_abs() <= s.unsigned_abs() {
+                        return true;
+                    }
                 }
 
-                *cur -= dec;
+                *cur = cur.saturating_sub(dec);
             }
 
             false
         }
     }
 
-    /// Get all base units out of the current unit.
-    fn base_units(&self) -> (Vec<(Unit, i32)>, Powers) {
+    /// Get all base units out of the current unit, or `None` if a power
+    /// overflows.
+    fn base_units(&self) -> Option<(Vec<(Unit, i32)>, Powers)> {
         let mut powers = Powers::default();
         let mut derived = Vec::new();
 
         for (name, state) in &self.names {
-            if name.powers(&mut powers, state.power) {
+            if name.powers(&mut powers, state.power)? {
                 derived.push((*name, state.power));
             }
         }
 
-        (derived, powers)
+        Some((derived, powers))
     }
 
     /// Helper to format a compound unit. This allows for pluralization in the
@@ -425,8 +463,7 @@ impl fmt::Display for Display<'_> {
         let mut it = self.this.names.iter().filter(|e| e.1.power >= 0).peekable();
 
         while let Some((base, data)) = it.next() {
-            base.display(data, std::mem::take(&mut pluralize), 1)
-                .fmt(f)?;
+            base.display(data, std::mem::take(&mut pluralize)).fmt(f)?;
 
             if it.peek().is_some() {
                 f.write_char('⋅')?;
@@ -439,7 +476,7 @@ impl fmt::Display for Display<'_> {
             let mut it = self.this.names.iter().filter(|e| e.1.power < 0).peekable();
 
             while let Some((base, data)) = it.next() {
-                base.display(data, false, -1).fmt(f)?;
+                base.display(data, false).fmt(f)?;
 
                 if it.peek().is_some() {
                     f.write_char('⋅')?;
@@ -499,33 +536,62 @@ fn apply_conversion(
 ) -> Result<(), CompoundError> {
     match conversion {
         Conversion::Methods(methods) => {
-            if pow.abs() != 1 {
-                return Err(CompoundError);
+            if pow.unsigned_abs() != 1 {
+                return Err(CompoundError::Conversion);
             }
 
             for _ in pow..0 {
-                (methods.from)(ratio);
+                (methods.from)(ratio).ok_or(CompoundError::DivideByZero)?;
             }
 
             for _ in 0..pow {
-                (methods.to)(ratio);
+                (methods.to)(ratio).ok_or(CompoundError::DivideByZero)?;
             }
         }
         Conversion::Factor(fraction) => {
             if pow != 0 {
-                *ratio *= Rational::new(fraction.numer, fraction.denom).pow(pow);
+                *ratio *= fraction_of(fraction)?
+                    .checked_pow(pow)
+                    .ok_or(CompoundError::DivideByZero)?;
             }
         }
         Conversion::Offset(fraction) => {
-            if pow.abs() != 1 {
-                return Err(CompoundError);
+            if pow.unsigned_abs() != 1 {
+                return Err(CompoundError::Conversion);
             }
 
             if pow != 0 {
-                *ratio += Rational::new(fraction.numer, fraction.denom) * Rational::new(pow, 1);
+                *ratio += fraction_of(fraction)? * Rational::integer(pow);
             }
         }
     }
 
     Ok(())
+}
+
+fn fraction_of(fraction: ConversionFraction) -> Result<Rational, CompoundError> {
+    Rational::new(fraction.numer, fraction.denom).ok_or(CompoundError::DivideByZero)
+}
+
+/// The factor of an SI `prefix` on a unit raised to `power`.
+fn prefix_factor(prefix: i32, power: i32) -> Result<Rational, CompoundError> {
+    Rational::integer(10)
+        .checked_pow(multiply(prefix, power)?)
+        .ok_or(CompoundError::DivideByZero)
+}
+
+fn add(a: i32, b: i32) -> Result<i32, CompoundError> {
+    a.checked_add(b).ok_or(CompoundError::PowerOverflow)
+}
+
+fn subtract(a: i32, b: i32) -> Result<i32, CompoundError> {
+    a.checked_sub(b).ok_or(CompoundError::PowerOverflow)
+}
+
+fn multiply(a: i32, b: i32) -> Result<i32, CompoundError> {
+    a.checked_mul(b).ok_or(CompoundError::PowerOverflow)
+}
+
+fn negate(a: i32) -> Result<i32, CompoundError> {
+    a.checked_neg().ok_or(CompoundError::PowerOverflow)
 }

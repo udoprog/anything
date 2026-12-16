@@ -721,7 +721,7 @@ enum Units {
 /// Generated unit parsing function
 pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
     let mut lexer = Combined::lexer(s);
-    let mut prefix = 0;
+    let mut prefix = 0i32;
 
     loop {
         let Ok(token) = lexer.next()? else {
@@ -732,7 +732,7 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
             Combined::Second => Unit::Second,
             Combined::Meter => Unit::Meter,
             Combined::Gram => {
-                prefix += -3;
+                prefix = prefix.saturating_add(-3);
                 Unit::KiloGram
             }
             Combined::Ampere => Unit::Ampere,
@@ -818,19 +818,19 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
             Combined::Fahrenheit => Unit::Derived(units::temperature::FAHRENHEIT),
             Combined::SpecificImpulse => Unit::Derived(units::SPECIFIC_IMPULSE),
             Combined::Yotta => {
-                prefix += Prefix::YOTTA;
+                prefix = prefix.saturating_add(Prefix::YOTTA);
                 break;
             }
             Combined::Zetta => {
-                prefix += Prefix::ZETTA;
+                prefix = prefix.saturating_add(Prefix::ZETTA);
                 break;
             }
             Combined::Exa => {
-                prefix += Prefix::EXA;
+                prefix = prefix.saturating_add(Prefix::EXA);
                 break;
             }
             Combined::Peta => {
-                prefix += Prefix::PETA;
+                prefix = prefix.saturating_add(Prefix::PETA);
                 break;
             }
             Combined::Tera => {
@@ -838,11 +838,11 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                     return Some(("", prefix, Unit::Derived(units::TESLA)));
                 }
 
-                prefix += Prefix::TERA;
+                prefix = prefix.saturating_add(Prefix::TERA);
                 break;
             }
             Combined::Giga => {
-                prefix += Prefix::GIGA;
+                prefix = prefix.saturating_add(Prefix::GIGA);
                 break;
             }
             Combined::Mega => {
@@ -850,11 +850,11 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                     return Some(("", prefix, Unit::Derived(units::time::MILLENIUM)));
                 }
 
-                prefix += Prefix::MEGA;
+                prefix = prefix.saturating_add(Prefix::MEGA);
                 break;
             }
             Combined::Kilo => {
-                prefix += Prefix::KILO;
+                prefix = prefix.saturating_add(Prefix::KILO);
                 break;
             }
             Combined::Hecto => {
@@ -862,15 +862,15 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                     return Some(("", prefix, Unit::Derived(units::time::HOUR)));
                 }
 
-                prefix += Prefix::HECTO;
+                prefix = prefix.saturating_add(Prefix::HECTO);
                 break;
             }
             Combined::Deca => {
-                prefix += Prefix::DECA;
+                prefix = prefix.saturating_add(Prefix::DECA);
                 break;
             }
             Combined::Deci => {
-                prefix += Prefix::DECI;
+                prefix = prefix.saturating_add(Prefix::DECI);
                 break;
             }
             Combined::Centi => {
@@ -878,7 +878,7 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                     return Some(("", prefix, Unit::Derived(units::velocity::LIGHT_SPEED)));
                 }
 
-                prefix += Prefix::CENTI;
+                prefix = prefix.saturating_add(Prefix::CENTI);
                 break;
             }
             Combined::Milli => {
@@ -886,23 +886,23 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                     return Some(("", prefix, Unit::Meter));
                 }
 
-                prefix += Prefix::MILLI;
+                prefix = prefix.saturating_add(Prefix::MILLI);
                 break;
             }
             Combined::Micro => {
-                prefix += Prefix::MICRO;
+                prefix = prefix.saturating_add(Prefix::MICRO);
                 break;
             }
             Combined::Nano => {
-                prefix += Prefix::NANO;
+                prefix = prefix.saturating_add(Prefix::NANO);
                 break;
             }
             Combined::Pico => {
-                prefix += Prefix::PICO;
+                prefix = prefix.saturating_add(Prefix::PICO);
                 break;
             }
             Combined::Femto => {
-                prefix += Prefix::FEMTO;
+                prefix = prefix.saturating_add(Prefix::FEMTO);
                 break;
             }
             Combined::Atto => {
@@ -910,11 +910,11 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                     return Some(("", prefix, Unit::Derived(units::ACCELERATION)));
                 }
 
-                prefix += Prefix::ATTO;
+                prefix = prefix.saturating_add(Prefix::ATTO);
                 break;
             }
             Combined::Zepto => {
-                prefix += Prefix::ZEPTO;
+                prefix = prefix.saturating_add(Prefix::ZEPTO);
                 break;
             }
             Combined::Yocto => {
@@ -922,7 +922,7 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                     return Some(("", prefix, Unit::Derived(units::time::YEAR)));
                 }
 
-                prefix += Prefix::YOCTO;
+                prefix = prefix.saturating_add(Prefix::YOCTO);
                 break;
             }
             Combined::Separator => {
@@ -948,7 +948,7 @@ pub fn parse(s: &str) -> Option<(&str, i32, Unit)> {
                 break Unit::Meter;
             }
             Units::Gram => {
-                prefix += -3;
+                prefix = prefix.saturating_add(-3);
                 break Unit::KiloGram;
             }
             Units::Ampere => {

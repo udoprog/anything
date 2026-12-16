@@ -28,13 +28,13 @@ macro_rules! unit {
 macro_rules! ratio {
     ($a:literal) => {{
         let _a: u128 = $a;
-        anything::Rational::new(_a, 1)
+        anything::Rational::integer(_a)
     }};
 
     ($a:literal / $b:literal) => {{
         let _a: u128 = $a;
         let _b: u128 = $b;
-        anything::Rational::new(_a, _b)
+        anything::Rational::new(_a, _b).unwrap()
     }};
 }
 
@@ -151,4 +151,15 @@ fn test_times() {
 fn test_relaxed_parser() {
     assert_query!("1 newton second", 1, Ns);
     assert_query!("1 newton^2 second / 1 second", 1, N ^ 2);
+}
+
+#[test]
+fn test_smallest_unit_power() {
+    let value = query!("1m^-2147483648");
+    assert_eq!(value.unit.to_string(), "/m²¹⁴⁷⁴⁸³⁶⁴⁸");
+}
+
+#[test]
+fn test_round_to_decimals() {
+    assert_query!("round(1.2345, 2)", 123 / 100);
 }

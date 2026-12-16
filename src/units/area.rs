@@ -6,9 +6,7 @@ use crate::unit::{Conversion, ConversionFraction, Derived, DerivedVtable, Unit};
 pub static HECTARE: Derived = Derived {
     id: crate::generated::ids::HECTARE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 2);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(2)?),
         format: |f, _| write!(f, "ha"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 10000,
@@ -21,9 +19,7 @@ pub static HECTARE: Derived = Derived {
 pub static PERCH: Derived = Derived {
     id: crate::generated::ids::PERCH,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 2);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(2)?),
         format: |f, pluralize| {
             if pluralize {
                 write!(f, "perches")
@@ -42,9 +38,7 @@ pub static PERCH: Derived = Derived {
 pub static ROOD: Derived = Derived {
     id: crate::generated::ids::ROOD,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 2);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(2)?),
         format: |f, pluralize| {
             if pluralize {
                 write!(f, "roods")
@@ -63,9 +57,7 @@ pub static ROOD: Derived = Derived {
 pub static ACRE: Derived = Derived {
     id: crate::generated::ids::ACRE,
     vtable: &DerivedVtable {
-        powers: |powers, p| {
-            powers.insert(Unit::Meter, p * 2);
-        },
+        powers: |powers, p| powers.insert(Unit::Meter, p.checked_mul(2)?),
         format: |f, pluralize| {
             if pluralize {
                 write!(f, "acres")

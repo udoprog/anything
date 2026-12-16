@@ -1,5 +1,5 @@
 use num::bigint::Sign;
-use num::{Signed, Zero};
+use num::{Signed, ToPrimitive, Zero};
 use syntree::node::Children;
 use syntree::{FlavorDefault, Node, Span};
 
@@ -129,12 +129,23 @@ fn pow(span: Span<u32>, base: Numeric, pow: Numeric) -> Result<Numeric> {
         return Err(Error::new(span, IllegalPowerNonInteger));
     }
 
+    // A plain number takes any exponent, a unit only one its powers can hold.
+    let unit = if base.unit.is_empty() {
+        base.unit
+    } else {
+        pow.value
+            .numer()
+            .to_i32()
+            .and_then(|n| base.unit.pow(n).ok())
+            .ok_or_else(|| Error::new(span, PowerOverflow))?
+    };
+
     if pow.value.is_zero() {
-        return Ok(Numeric::new(Rational::integer(1), base.unit));
+        return Ok(Numeric::new(Rational::integer(1), unit));
     }
 
     if base.value.is_zero() && pow.value.numer().is_positive() {
-        return Ok(Numeric::new(base.value, base.unit));
+        return Ok(Numeric::new(base.value, unit));
     }
 
     let mut value = Rational::integer(1);
@@ -154,7 +165,7 @@ fn pow(span: Span<u32>, base: Numeric, pow: Numeric) -> Result<Numeric> {
         pow -= &sign;
     }
 
-    Ok(Numeric::new(value, base.unit))
+    Ok(Numeric::new(value, unit))
 }
 
 /// Parse a unit.

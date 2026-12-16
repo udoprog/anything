@@ -61,6 +61,11 @@ fn test_unit_power_overflow() {
         "1W^2000000000 to m",
         // Raising a prefix to the power of its unit.
         "1km^2000000000 to m^2000000000",
+        // Raising a unit to a power.
+        "(1m^2)^2147483647",
+        // Raising a unit to a power which does not fit in an i32.
+        "(1m)^99999999999",
+        "(0m)^99999999999",
     ] {
         let e = error(expr);
         assert_eq!(format!("{e:#}"), "unit power is out of range", "{expr}");

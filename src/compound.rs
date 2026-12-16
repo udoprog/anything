@@ -201,6 +201,19 @@ impl Compound {
         Ok(true)
     }
 
+    /// Raise the unit to the power of `n`, keeping its prefixes.
+    pub(crate) fn pow(&self, n: i32) -> Result<Self, CompoundError> {
+        let mut names = BTreeMap::new();
+
+        for (unit, state) in &self.names {
+            let power = multiply(state.power, n)?;
+            let prefix = state.prefix;
+            names.insert(*unit, State { power, prefix });
+        }
+
+        Ok(Compound::new(names))
+    }
+
     /// Calculate multiplication factors for the given multiplication.
     pub(crate) fn mul(
         &self,
@@ -209,22 +222,12 @@ impl Compound {
         lhs: &mut Rational,
         rhs: &mut Rational,
     ) -> Result<Self, CompoundError> {
-        if self.is_empty() || other.is_empty() {
-            let unit = if self.is_empty() {
-                let mut names = BTreeMap::new();
+        if self.is_empty() {
+            return other.pow(n);
+        }
 
-                for (unit, state) in &other.names {
-                    let power = multiply(state.power, n)?;
-                    let prefix = state.prefix;
-                    names.insert(*unit, State { power, prefix });
-                }
-
-                Compound::new(names)
-            } else {
-                self.clone()
-            };
-
-            return Ok(unit);
+        if other.is_empty() {
+            return Ok(self.clone());
         }
 
         let (lhs_der, lhs_bases) = self.base_units().ok_or(CompoundError::PowerOverflow)?;

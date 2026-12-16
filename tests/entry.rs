@@ -177,6 +177,21 @@ fn test_smallest_unit_power() {
 }
 
 #[test]
+fn test_unit_raised_to_power() {
+    assert_query!("(2m)^2", 4, m ^ 2);
+    assert_query!("(2m)^1", 2, m);
+    assert_query!("(2m)^0", 1);
+    assert_query!("(2m)^-1", 1 / 2, m ^ -1);
+    assert_query!("(0m)^2", 0, m ^ 2);
+    assert_query!("(0m)^0", 1);
+    assert_query!("(2m^2)^3", 8, m ^ 6);
+    assert_query!("(2m/s)^2", 4, m ^ 2 / s ^ 2);
+    assert_query!("(2km)^2", 4, km ^ 2);
+    assert_query!("(2km)^2 to m^2", 4000000, m ^ 2);
+    assert_query!("(2N)^2", 4, N ^ 2);
+}
+
+#[test]
 fn test_round_to_decimals() {
     assert_query!("round(1.2345, 2)", 123 / 100);
 }

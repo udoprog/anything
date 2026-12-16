@@ -62,6 +62,8 @@ macro_rules! assert_query {
 
 #[path = "entry/areas.rs"]
 mod areas;
+#[path = "entry/arithmetic.rs"]
+mod arithmetic;
 #[path = "entry/energy.rs"]
 mod energy;
 #[path = "entry/errors.rs"]

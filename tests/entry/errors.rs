@@ -113,11 +113,6 @@ fn test_too_deep() {
         assert_eq!(format!("{e:#}"), TOO_DEEP, "{}", &expr[..10]);
         assert_eq!(e.range().end, expr.len());
     }
-
-    // Groups of different priority nest without parentheses.
-    let expr = format!("{}1", "1*1+".repeat(100));
-    let e = error(&expr);
-    assert_eq!(format!("{e:#}"), TOO_DEEP);
 }
 
 #[test]
@@ -128,7 +123,7 @@ fn test_within_depth_limit() {
         (nested("(", 64), 1),
         (nested("(1+", 64), 65),
         (nested("round(", 64), 1),
-        (format!("{}1", "1*1+".repeat(30)), 31),
+        (format!("{}1", "1*1+".repeat(100)), 101),
     ] {
         assert_eq!(
             value_in(&db, &expr),

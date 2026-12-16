@@ -229,8 +229,25 @@ fn operation_inner(p: &mut Parser<'_>, mut skip: Skip) -> Result<Option<Skip>> {
             match priority.cmp(&prev.1) {
                 Ordering::Less => {
                     p.close_at(prev.0, OPERATION)?;
-                    *prev = (prev.0, priority, extra);
-                    continue;
+
+                    // The closed operation becomes an operand of the group
+                    // below it if that group binds at least as tightly as
+                    // this operator, which keeps equal priorities grouping
+                    // to the left.
+                    let len = stack.len();
+
+                    if let Some(below) = len.checked_sub(2).and_then(|n| stack.get(n)) {
+                        if below.1 >= priority {
+                            stack.pop();
+                            continue;
+                        }
+                    }
+
+                    if let Some(prev) = stack.last_mut() {
+                        *prev = (prev.0, priority, extra);
+                    }
+
+                    break;
                 }
                 Ordering::Greater => {
                     stack.push((cur, priority, extra));

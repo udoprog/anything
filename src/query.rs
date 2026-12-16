@@ -65,7 +65,7 @@ pub fn parse(source: &str) -> Result<Parsed<'_>, Error> {
 /// use anything::{Db, Options, parse, query};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let db = Db::open().unwrap();
+/// let db = Db::in_memory()?;
 /// let parsed = parse("0.99c")?;
 ///
 /// let options = Options::default();

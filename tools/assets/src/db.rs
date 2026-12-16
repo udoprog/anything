@@ -1,8 +1,10 @@
-use anyhow::Result;
 use anything::{Constant, Source};
+use because::Context;
 use serde::Serialize;
 use std::io;
 use std::path::Path;
+
+use crate::error::{Message, Result};
 
 /// Write to the given path.
 pub fn to_path<T>(path: impl AsRef<Path>, value: &T) -> Result<()>
@@ -11,8 +13,9 @@ where
 {
     let path = path.as_ref();
     println!("Writing to: {}", path.display());
-    let mut f = std::fs::File::create(path)?;
-    to_writer(&mut f, value)
+    let mut f =
+        std::fs::File::create(path).with_context(|| Message::Creating { path: path.into() })?;
+    to_writer(&mut f, value).with_context(|| Message::Writing { path: path.into() })
 }
 
 /// Write to the given writer.
@@ -22,8 +25,8 @@ where
     T: Serialize,
 {
     let mut out = flate2::write::GzEncoder::new(out, Default::default());
-    serde_cbor::to_writer(&mut out, value)?;
-    out.finish()?;
+    serde_cbor::to_writer(&mut out, value).context(Message::Serializing)?;
+    out.finish().context(Message::CompressingDatabase)?;
     Ok(())
 }
 

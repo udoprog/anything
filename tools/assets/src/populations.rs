@@ -1,13 +1,14 @@
 use std::collections::HashMap;
 use std::io::Cursor;
 
-use anyhow::{anyhow, ensure, Context, Result};
 use anything::{Constant, Rational, Source};
+use because::Context;
 use calamine::{Data, DataType, Reader, Xlsx};
 
 use crate::analyzer::Analyzer;
 use crate::cache;
 use crate::db::{Db, Sources};
+use crate::error::{Error, Message, Result};
 
 const SOURCE: u64 = 0x23afb9ae5087db93;
 
@@ -24,14 +25,17 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
     let bytes = cache::get("populations", URL).await?;
     let bytes = Cursor::new(&bytes[..]);
 
-    let mut doc = Xlsx::new(bytes)?;
+    let mut doc = Xlsx::new(bytes).context(Message::OpeningWorkbook)?;
 
-    let sheet = doc.worksheet_range("Estimates")?;
+    let name = "Estimates";
+    let sheet = doc
+        .worksheet_range(name)
+        .context(Message::ReadingSheet { name })?;
 
     let mut it = sheet.rows();
 
-    let Some(row) = it.by_ref().skip(12).next() else {
-        return Err(anyhow!("couldn't find header row"));
+    let Some(row) = it.nth(12) else {
+        return Err(Error::from(Message::MissingHeaderRow));
     };
 
     let region_index = row
@@ -39,24 +43,23 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
         .position(
             |cell| matches!(cell, Data::String(s) if s == "Region, subregion, country or area *"),
         )
-        .context("couldn't find region column")?;
+        .context(Message::MissingRegionColumn)?;
     let year_index = row
         .iter()
         .position(|cell| matches!(cell, Data::String(s) if s == "Year"))
-        .context("couldn't find year column")?;
+        .context(Message::MissingYearColumn)?;
     let first_index = row
         .iter()
         .position(|cell| matches!(cell, Data::Float(v) if *v == 0.0))
-        .context("couldn't find first index")?;
+        .context(Message::MissingFirstIndex)?;
     let last_index = row
         .iter()
         .position(|cell| matches!(cell, Data::String(s) if s == "100+"))
-        .context("couldn't find last index")?;
+        .context(Message::MissingLastIndex)?;
 
-    ensure!(
-        first_index < last_index,
-        "first index must be less than last index"
-    );
+    if first_index >= last_index {
+        return Err(Error::from(Message::IndexOrder));
+    }
 
     let thousand = Rational::new(1000u32, 1u32);
 
@@ -65,9 +68,9 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
     for row in it {
         let region = row
             .get(region_index)
-            .context("missing_region")?
+            .context(Message::MissingRegion)?
             .as_string()
-            .context("region is not a string")?;
+            .context(Message::RegionNotString)?;
 
         let Some(year) = row
             .get(year_index)

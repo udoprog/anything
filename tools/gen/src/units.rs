@@ -1,8 +1,9 @@
-use anyhow::{bail, Result};
 use genco::prelude::*;
 use serde::{de, Deserialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
+
+use crate::error::{Error, Message, Result};
 
 #[derive(Debug, Deserialize)]
 struct Base {
@@ -38,7 +39,11 @@ where
     D: de::Deserializer<'de>,
 {
     let s = Cow::<'de, str>::deserialize(deserializer)?;
-    u32::from_str_radix(&s.as_ref()[2..], 16).map_err(<D::Error as de::Error>::custom)
+    let Some(hex) = s.strip_prefix("0x") else {
+        return Err(<D::Error as de::Error>::custom("id must start with `0x`"));
+    };
+
+    u32::from_str_radix(hex, 16).map_err(<D::Error as de::Error>::custom)
 }
 
 #[derive(Debug, Deserialize)]
@@ -102,11 +107,10 @@ pub fn ids(doc: &Doc) -> Result<rust::Tokens> {
     for unit in &doc.units {
         if let Unit::Derived(d) = unit {
             if let Some(old) = seen.insert(d.id, d) {
-                bail!(
-                    "tried to register `{}` which has a conflicting id with `{}`",
-                    d.variant,
-                    old.variant
-                )
+                return Err(Error::from(Message::ConflictingId {
+                    variant: d.variant.clone(),
+                    other: old.variant.clone(),
+                }));
             }
 
             derived.push(d);

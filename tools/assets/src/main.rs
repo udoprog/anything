@@ -1,7 +1,20 @@
+use std::process::ExitCode;
+
 use assets::db;
+use assets::error::Result;
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Error: {error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> Result<()> {
     let analyzer = assets::analyzer::Analyzer::default();
     let mut sources = db::Sources::default();
 

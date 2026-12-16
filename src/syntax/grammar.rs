@@ -97,7 +97,9 @@ fn value(p: &mut Parser<'_>, skip: Skip) -> Result<Option<Checkpoint<PointerU32>
                 p.close_at(c, SENTENCE)?;
             }
 
-            if !p.eat(skip, &[CLOSE_BRACE])? {
+            p.skip(skip)?;
+
+            if !p.eat(Skip::ZERO, &[CLOSE_BRACE])? {
                 p.bump_until(CLOSE_BRACE)?;
                 return Ok(None);
             }

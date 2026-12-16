@@ -137,6 +137,23 @@ fn test_multiple_identity_sheds() {
 }
 
 #[test]
+fn test_escaped_queries() {
+    assert_eq!(query!("{population finland}"), query!("population finland"));
+    assert_eq!(
+        query!("{ population finland } / {population world}"),
+        query!("population finland / population world")
+    );
+    assert_eq!(
+        query!("2 * {population finland}"),
+        query!("2 * population finland")
+    );
+    assert_eq!(
+        query!("{population finland } * 2"),
+        query!("population finland * 2")
+    );
+}
+
+#[test]
 fn test_times() {
     assert_query!("1s + 59s to min", 1, min);
     assert_query!("5min + 55min to hour", 1, hr);

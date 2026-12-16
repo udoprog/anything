@@ -91,7 +91,7 @@ impl<'a> Lexer<'a> {
     fn consume_escaped_word(&mut self) -> bool {
         let start = self.pos;
 
-        while matches!(self.peek(), Some(c) if c.is_whitespace() || c == '}') {
+        while matches!(self.peek(), Some(c) if !c.is_whitespace() && c != '}') {
             self.step();
         }
 
@@ -240,5 +240,31 @@ impl Iterator for Lexer<'_> {
             len: self.pos.saturating_sub(start),
             kind,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lexer;
+    use crate::syntax::parser::Syntax::{self, *};
+
+    fn lex(source: &str) -> Vec<(Syntax, usize)> {
+        Lexer::new(source).map(|t| (t.kind, t.len)).collect()
+    }
+
+    #[test]
+    fn escaped_words() {
+        assert_eq!(
+            lex("{population finland} to"),
+            [
+                (OPEN_BRACE, 1),
+                (WORD, 10),
+                (WHITESPACE, 1),
+                (WORD, 7),
+                (CLOSE_BRACE, 1),
+                (WHITESPACE, 1),
+                (TO, 2),
+            ]
+        );
     }
 }

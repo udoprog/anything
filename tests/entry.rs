@@ -163,3 +163,19 @@ fn test_smallest_unit_power() {
 fn test_round_to_decimals() {
     assert_query!("round(1.2345, 2)", 123 / 100);
 }
+
+#[test]
+fn test_floor_and_ceil() {
+    assert_query!("floor(1.5)", 1);
+    assert_query!("ceil(1.5)", 2);
+    assert_query!("floor(2)", 2);
+    assert_query!("ceil(2)", 2);
+
+    // Expected values are offset since literals cannot be negative.
+    assert_query!("floor(-1.5) + 2", 0);
+    assert_query!("ceil(-1.5) + 2", 1);
+    assert_query!("floor(-0.5) + 1", 0);
+    assert_query!("ceil(-0.5)", 0);
+    assert_query!("floor(-2) + 2", 0);
+    assert_query!("ceil(-2) + 2", 0);
+}

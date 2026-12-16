@@ -1,11 +1,11 @@
 //! Helper module for calculating rational numbers.
 
+use because::Context as _;
 use num::traits::Pow;
 use num::{BigInt, BigRational, One, ToPrimitive, Zero};
 use serde::{de, ser};
 use std::str::FromStr;
 use std::{fmt, ops};
-use thiserror::Error;
 
 mod display;
 pub use self::display::{Display, DisplaySpec};
@@ -323,9 +323,14 @@ impl ToPrimitive for Rational {
 }
 
 /// Failed to parse a rational number.
-#[derive(Debug, Error)]
-#[error("illegal numeric value")]
-pub struct ParseRationalError(());
+#[derive(because::Error)]
+pub struct ParseRationalError {
+    message: Message,
+}
+
+#[derive(because::Message)]
+#[message("illegal numeric value")]
+struct Message;
 
 impl FromStr for Rational {
     type Err = ParseRationalError;
@@ -360,7 +365,7 @@ impl FromStr for Rational {
                     out += BigInt::from(c);
 
                     if dot {
-                        dots = dots.checked_add(1).ok_or(ParseRationalError(()))?;
+                        dots = dots.checked_add(1).context(Message)?;
                     }
                 }
                 b'.' if !dot => {
@@ -389,11 +394,11 @@ impl FromStr for Rational {
 
                                 exp = match exp.checked_mul(10).and_then(|exp| exp.checked_add(n)) {
                                     Some(exp) => exp,
-                                    None => return Err(ParseRationalError(())),
+                                    None => return Err(Message.into()),
                                 };
                             }
                             _ => {
-                                return Err(ParseRationalError(()));
+                                return Err(Message.into());
                             }
                         }
                     }
@@ -407,7 +412,7 @@ impl FromStr for Rational {
                     break;
                 }
                 _ => {
-                    return Err(ParseRationalError(()));
+                    return Err(Message.into());
                 }
             }
         }

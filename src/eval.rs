@@ -4,15 +4,16 @@ use syntree::node::Children;
 use syntree::{FlavorDefault, Node, Span};
 
 use crate::compound::{Compound, CompoundError};
-use crate::error::{Error, ErrorKind};
+use crate::error::{Error, Message};
 use crate::numeric::Numeric;
 use crate::query::Description;
 use crate::rational::Rational;
 use crate::syntax::parser::Syntax;
 use crate::unit_parser::UnitParser;
 use crate::{db, Query};
+use because::Context as _;
 
-use ErrorKind::*;
+use Message::*;
 use Syntax::*;
 
 type Result<T, E = Error> = std::result::Result<T, E>;
@@ -190,10 +191,9 @@ pub(crate) fn unit(
     while let Some(node) = nodes.next_node() {
         match node.value() {
             NUMBER => {
-                let power = match str::parse::<i32>(&source[node.range()]) {
-                    Ok(power) => power,
-                    Err(error) => return Err(Error::new(*node.span(), BadNumber { error })),
-                };
+                let power = str::parse::<i32>(&source[node.range()])
+                    .context(BadNumber)
+                    .map_err(|error| error.with_range(node.span().range()))?;
 
                 if power != 1 {
                     return Err(Error::new(*node.span(), IllegalUnitNumber));
@@ -233,10 +233,9 @@ pub(crate) fn unit(
                     (Some(last), Some(node)) if node.value() == NUMBER => {
                         let span = node.span();
 
-                        let power = match str::parse::<i32>(&source[span.range()]) {
-                            Ok(power) => power,
-                            Err(error) => return Err(Error::new(*span, BadNumber { error })),
-                        };
+                        let power = str::parse::<i32>(&source[span.range()])
+                            .context(BadNumber)
+                            .map_err(|error| error.with_range(span.range()))?;
 
                         compound.update_power(last, power * current);
                         continue;
@@ -276,10 +275,9 @@ impl DelayedEval<'_> {
 }
 
 fn number(q: &Query<'_>, span: Span<u32>) -> Result<Rational> {
-    match str::parse::<Rational>(q.source(span)) {
-        Ok(number) => Ok(number),
-        Err(error) => Err(Error::new(span, ParseRationalError { error })),
-    }
+    str::parse::<Rational>(q.source(span))
+        .context(ParseRationalError)
+        .map_err(|error| error.with_range(span.range()))
 }
 
 /// Evaluate the given syntax node.
@@ -389,7 +387,8 @@ pub fn eval(
             let m = match q
                 .db
                 .lookup(s)
-                .map_err(|error| Error::new(*node.span(), LookupError { error }))?
+                .context(LookupError)
+                .map_err(|error| error.with_range(node.span().range()))?
             {
                 Some(m) => m,
                 None => return Err(Error::new(*node.span(), Missing { query: s.into() })),

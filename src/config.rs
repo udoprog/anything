@@ -1,9 +1,11 @@
-use anyhow::{anyhow, Result};
+use because::Context as _;
 use rust_embed::{EmbeddedFile, RustEmbed};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use crate::db::{Error, Message};
 
 #[derive(RustEmbed)]
 #[folder = "db"]
@@ -29,9 +31,10 @@ pub struct Config {
 
 impl Config {
     /// Write the given metadata.
-    pub fn write_meta(&self) -> Result<()> {
-        let f = fs::File::create(&self.meta_path)?;
-        serde_json::to_writer(f, &self.meta)?;
+    pub fn write_meta(&self) -> Result<(), Error> {
+        let writing = || Message::WritingMeta(self.meta_path.clone());
+        let f = fs::File::create(&self.meta_path).with_context(writing)?;
+        serde_json::to_writer(f, &self.meta).with_context(writing)?;
         Ok(())
     }
 
@@ -69,9 +72,9 @@ impl Config {
     }
 }
 
-pub fn open() -> Result<Config> {
+pub fn open() -> Result<Config, Error> {
     let dirs = directories::ProjectDirs::from("se.tedro", "tedro", "facts")
-        .ok_or_else(|| anyhow!("project directories not supported"))?;
+        .context(Message::NoProjectDirectories)?;
     let data = dirs.data_dir();
     let index_path = data.join("index");
     let meta_path = data.join("meta.json");

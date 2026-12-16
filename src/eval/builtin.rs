@@ -2,7 +2,7 @@ use crate::rational::Rational;
 use num::{One, ToPrimitive};
 use syntree::Span;
 
-use crate::error::ErrorKind::*;
+use crate::error::Message::*;
 use crate::{Error, Numeric};
 
 type Result<T, E = Error> = std::result::Result<T, E>;

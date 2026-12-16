@@ -1,14 +1,14 @@
-use crate::error::ErrorKind;
+use crate::error::Message;
 use crate::powers::Powers;
 use crate::rational::Rational;
 use crate::syntax::parser::{Parser, Syntax};
 use crate::unit::{Conversion, Unit};
 use crate::Error;
+use because::Context as _;
 use serde::{Deserialize, Serialize};
 use std::collections::{btree_map, BTreeMap};
 use std::fmt;
 use std::iter::FromIterator;
-use syntree::Span;
 
 #[non_exhaustive]
 pub(crate) struct CompoundError;
@@ -455,22 +455,17 @@ impl std::str::FromStr for Compound {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let node = match Parser::new(s).parse_unit() {
-            Ok(node) => node,
-            Err(error) => {
-                return Err(Error::new(
-                    Span::new(0, s.len() as u32),
-                    ErrorKind::TreeError { error },
-                ))
-            }
-        };
+        let node = Parser::new(s)
+            .parse_unit()
+            .context(Message::TreeError)
+            .map_err(|error| error.with_range(0..s.len()))?;
 
         let children = match node.children().next_node() {
             Some(node) if node.value() == Syntax::UNIT => node.children(),
             Some(node) => {
                 return Err(Error::new(
                     *node.span(),
-                    ErrorKind::Expected {
+                    Message::Expected {
                         expected: Syntax::UNIT,
                         actual: node.value(),
                     },

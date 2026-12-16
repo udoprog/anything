@@ -2,39 +2,25 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::Cursor;
 
-use anyhow::{anyhow, Context, Result};
+use because::Context as _;
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use tantivy::collector::TopDocs;
-use tantivy::query::{QueryParser, QueryParserError};
+use tantivy::query::QueryParser;
 use tantivy::schema::{
     Field, IndexRecordOption, Schema, TextFieldIndexing, TextOptions, Value, STORED,
 };
 use tantivy::tokenizer::{LowerCaser, NgramTokenizer, TextAnalyzer};
-use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument, TantivyError};
-use thiserror::Error;
+use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument};
 
 use crate::compound::Compound;
 use crate::rational::Rational;
 
-const SOURCES_BIN_GZ: &str = "sources.bin.gz";
+mod error;
+pub use self::error::Error;
+pub(crate) use self::error::Message;
 
-/// Error that can happen during lookup.
-#[derive(Debug, Error)]
-pub enum LookupError {
-    #[error("search error: {error}")]
-    TantivyError {
-        #[source]
-        #[from]
-        error: TantivyError,
-    },
-    #[error("bad query: {error}")]
-    QueryParserError {
-        #[source]
-        #[from]
-        error: QueryParserError,
-    },
-}
+const SOURCES_BIN_GZ: &str = "sources.bin.gz";
 
 /// A match from the database.
 pub(crate) enum Match {
@@ -137,16 +123,16 @@ impl Db {
     }
 
     /// Only open the database in-memory.
-    pub fn in_memory() -> Result<Self> {
+    pub fn in_memory() -> Result<Self, Error> {
         Self::open_inner(true)
     }
 
     /// Open the default database.
-    pub fn open() -> Result<Self> {
+    pub fn open() -> Result<Self, Error> {
         Self::open_inner(false)
     }
 
-    fn open_inner(in_memory: bool) -> Result<Self> {
+    fn open_inner(in_memory: bool) -> Result<Self, Error> {
         let mut config = crate::config::open()?;
 
         let hash = config.hash_assets();
@@ -165,7 +151,7 @@ impl Db {
             index
         };
 
-        let ngram = NgramTokenizer::new(1, 7, true)?;
+        let ngram = NgramTokenizer::new(1, 7, true).context(Message::OpeningIndex)?;
 
         let tokenizer = TextAnalyzer::builder(ngram).filter(LowerCaser).build();
 
@@ -173,17 +159,18 @@ impl Db {
 
         let schema = index.schema();
 
-        let field_data = schema.get_field("data")?;
+        let field_data = schema.get_field("data").context(Message::OpeningIndex)?;
 
-        let field_name = schema.get_field("name")?;
+        let field_name = schema.get_field("name").context(Message::OpeningIndex)?;
 
         let reader = index
             .reader_builder()
             .reload_policy(ReloadPolicy::Manual)
-            .try_into()?;
+            .try_into()
+            .context(Message::OpeningIndex)?;
 
         let sources = match config.get_asset(SOURCES_BIN_GZ) {
-            Some(bytes) => load_bytes(bytes.data.as_ref())?,
+            Some(bytes) => load_bytes(bytes.data.as_ref()).context(Message::ReadingSources)?,
             None => Default::default(),
         };
 
@@ -198,8 +185,14 @@ impl Db {
         if rebuild {
             log::info!("rebuilding search index at {}", config.index_path.display());
 
-            let mut writer = db.index.writer(50_000_000)?;
-            writer.delete_all_documents()?;
+            let mut writer = db
+                .index
+                .writer(50_000_000)
+                .context(Message::RebuildingIndex)?;
+
+            writer
+                .delete_all_documents()
+                .context(Message::RebuildingIndex)?;
 
             for name in config.assets() {
                 if name == SOURCES_BIN_GZ {
@@ -207,13 +200,12 @@ impl Db {
                 }
 
                 if let Some(content) = config.get_asset(name.as_ref()) {
-                    db.load_bytes(&mut writer, content.data.as_ref())
-                        .with_context(|| anyhow!("loading: {}", name))?;
+                    db.load_bytes(&mut writer, name.as_ref(), content.data.as_ref())?;
                 }
             }
 
-            writer.commit()?;
-            db.reader.reload()?;
+            writer.commit().context(Message::RebuildingIndex)?;
+            db.reader.reload().context(Message::RebuildingIndex)?;
 
             config.meta.version = Some(config.this_version.to_owned());
             config.meta.database_hash = Some(hash);
@@ -227,15 +219,18 @@ impl Db {
     }
 
     /// Perform a lookup over the given string.
-    pub(crate) fn lookup(&self, query: &str) -> Result<Option<Match>, LookupError> {
+    pub(crate) fn lookup(&self, query: &str) -> Result<Option<Match>, Error> {
         let searcher = self.reader.searcher();
 
         let query_parser = QueryParser::for_index(&self.index, vec![self.field_name]);
-        let query = query_parser.parse_query(query)?;
-        let top_docs = searcher.search(&query, &TopDocs::with_limit(1).order_by_score())?;
+        let query = query_parser.parse_query(query).context(Message::BadQuery)?;
+
+        let top_docs = searcher
+            .search(&query, &TopDocs::with_limit(1).order_by_score())
+            .context(Message::Search)?;
 
         for (_score, id) in top_docs {
-            let doc: TantivyDocument = searcher.doc(id)?;
+            let doc: TantivyDocument = searcher.doc(id).context(Message::Search)?;
 
             if let Some(value) = doc.get_first(self.field_data) {
                 let Some(bytes) = value.as_bytes() else {
@@ -255,27 +250,33 @@ impl Db {
     }
 
     /// Load a document from the given bytes.
-    pub(crate) fn load_bytes(&mut self, writer: &mut IndexWriter, bytes: &[u8]) -> Result<()> {
-        let doc: Doc = load_bytes(bytes)?;
+    pub(crate) fn load_bytes(
+        &mut self,
+        writer: &mut IndexWriter,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
+        let loading = || Message::Loading(name.into());
+        let doc: Doc = load_bytes(bytes).with_context(loading)?;
 
         for c in doc.constants {
             let mut doc = TantivyDocument::default();
 
-            let bytes = serde_cbor::to_vec(&c)?;
+            let bytes = serde_cbor::to_vec(&c).with_context(loading)?;
             doc.add_bytes(self.field_data, &bytes);
 
             for token in &c.tokens {
                 doc.add_text(self.field_name, token.as_ref());
             }
 
-            writer.add_document(doc)?;
+            writer.add_document(doc).with_context(loading)?;
         }
 
         Ok(())
     }
 }
 
-fn open_index(config: &crate::config::Config) -> Result<(bool, Index)> {
+fn open_index(config: &crate::config::Config) -> Result<(bool, Index), Error> {
     let force_rebuild = match config.meta.version.as_deref() {
         Some(version) => version != config.this_version,
         _ => true,
@@ -288,14 +289,17 @@ fn open_index(config: &crate::config::Config) -> Result<(bool, Index)> {
         }
     }
 
+    let creating = || Message::CreatingIndex(config.index_path.clone());
+
     if config.index_path.is_dir() {
         log::info!("removing index: {}", config.index_path.display());
-        fs::remove_dir_all(&config.index_path)?;
+        fs::remove_dir_all(&config.index_path).with_context(creating)?;
     }
 
-    fs::create_dir_all(&config.index_path)?;
+    fs::create_dir_all(&config.index_path).with_context(creating)?;
     let schema = build_schema();
-    Ok((true, Index::create_in_dir(&config.index_path, schema)?))
+    let index = Index::create_in_dir(&config.index_path, schema).with_context(creating)?;
+    Ok((true, index))
 }
 
 fn build_schema() -> Schema {

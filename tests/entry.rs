@@ -154,6 +154,26 @@ fn test_escaped_queries() {
 }
 
 #[test]
+fn test_ambiguous_lookup_is_deterministic() {
+    // Several satellites match `c` equally well.
+    for query in ["c * 2", "{c} * 2"].repeat(4) {
+        let db = anything::Db::in_memory().unwrap();
+        let options = anything::Options::default().describe();
+        let mut descriptions = Vec::new();
+        let parsed = anything::parse(query).unwrap();
+        let mut values = anything::query(&parsed, &db, options, &mut descriptions);
+        values.next().unwrap().unwrap();
+
+        let used = descriptions
+            .iter()
+            .map(|anything::Description::Constant(_, c)| &*c.description)
+            .collect::<Vec<_>>();
+
+        assert_eq!(used, ["Mass of the satellite Carme"], "{query}");
+    }
+}
+
+#[test]
 fn test_times() {
     assert_query!("1s + 59s to min", 1, min);
     assert_query!("5min + 55min to hour", 1, hr);

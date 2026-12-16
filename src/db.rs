@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::fs;
 use std::io::Cursor;
@@ -219,34 +220,47 @@ impl Db {
     }
 
     /// Perform a lookup over the given string.
-    pub(crate) fn lookup(&self, query: &str) -> Result<Option<Match>, Error> {
+    pub(crate) fn lookup(&self, text: &str) -> Result<Option<Match>, Error> {
         let searcher = self.reader.searcher();
 
         let query_parser = QueryParser::for_index(&self.index, vec![self.field_name]);
-        let query = query_parser.parse_query(query).context(Message::BadQuery)?;
+        let query = query_parser.parse_query(text).context(Message::BadQuery)?;
+
+        // Every document is collected, since which of several equally scored
+        // ones comes first depends on how they were split into segments.
+        let limit = searcher.num_docs() as usize;
 
         let top_docs = searcher
-            .search(&query, &TopDocs::with_limit(1).order_by_score())
+            .search(&query, &TopDocs::with_limit(limit.max(1)).order_by_score())
             .context(Message::Search)?;
 
-        for (_score, id) in top_docs {
+        let mut best: Option<(f32, Constant)> = None;
+
+        for (score, id) in top_docs {
+            if matches!(&best, Some((top, _)) if score < *top) {
+                break;
+            }
+
             let doc: TantivyDocument = searcher.doc(id).context(Message::Search)?;
 
-            if let Some(value) = doc.get_first(self.field_data) {
-                let Some(bytes) = value.as_bytes() else {
-                    continue;
-                };
+            let Some(bytes) = doc
+                .get_first(self.field_data)
+                .and_then(|value| value.as_bytes())
+            else {
+                continue;
+            };
 
-                let c: Constant = match serde_cbor::from_slice(bytes) {
-                    Ok(c) => c,
-                    Err(..) => continue,
-                };
+            let c: Constant = match serde_cbor::from_slice(bytes) {
+                Ok(c) => c,
+                Err(..) => continue,
+            };
 
-                return Ok(Some(Match::Constant(c)));
+            if !matches!(&best, Some((_, b)) if tie_key(text, b) <= tie_key(text, &c)) {
+                best = Some((score, c));
             }
         }
 
-        Ok(None)
+        Ok(best.map(|(_, c)| Match::Constant(c)))
     }
 
     /// Load a document from the given bytes.
@@ -274,6 +288,17 @@ impl Db {
 
         Ok(())
     }
+}
+
+/// Order between equally scored constants, where the smallest wins: most words
+/// of the query that are tokens of the constant, then description.
+fn tie_key<'a>(query: &str, c: &'a Constant) -> (Reverse<usize>, &'a str) {
+    let exact = query
+        .split_whitespace()
+        .filter(|word| c.tokens.iter().any(|t| t.eq_ignore_ascii_case(word)))
+        .count();
+
+    (Reverse(exact), &c.description)
 }
 
 fn open_index(config: &crate::config::Config) -> Result<(bool, Index), Error> {
@@ -323,4 +348,29 @@ where
 {
     let bytes = GzDecoder::new(Cursor::new(bytes));
     serde_cbor::from_reader(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{tie_key, Constant};
+    use crate::compound::Compound;
+    use crate::rational::Rational;
+
+    fn constant(token: &str, description: &str) -> Constant {
+        Constant {
+            source: None,
+            tokens: vec![token.into()],
+            description: description.into(),
+            value: Rational::integer(1u32),
+            unit: Compound::empty(),
+        }
+    }
+
+    #[test]
+    fn exact_token_wins_a_tie() {
+        let exact = constant("io", "Z");
+        let prefix = constant("iocaste", "A");
+        assert!(tie_key("IO", &exact) < tie_key("IO", &prefix));
+        assert!(tie_key("i", &prefix) < tie_key("i", &exact));
+    }
 }

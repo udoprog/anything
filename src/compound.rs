@@ -130,10 +130,14 @@ impl Compound {
         }
     }
 
-    /// Update the power of the given unit.
+    /// Update the power of the given unit, dropping it if the power is 0.
     pub fn update_power(&mut self, unit: Unit, power: i32) {
-        if let Some(state) = self.names.get_mut(&unit) {
-            state.power = power;
+        if let btree_map::Entry::Occupied(mut e) = self.names.entry(unit) {
+            if power == 0 {
+                e.remove();
+            } else {
+                e.get_mut().power = power;
+            }
         }
     }
 

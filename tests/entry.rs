@@ -244,6 +244,16 @@ fn test_unit_raised_to_power() {
 }
 
 #[test]
+fn test_unit_power_of_zero() {
+    assert_query!("1m^0", 1);
+    assert_query!("1m^0 + 1", 2);
+    assert_query!("2^(1m^0)", 2);
+    assert_query!("3m/s^0", 3, m);
+    assert_query!("1m^0 to s", 1, s);
+    assert_query!("1 to s", 1, s);
+}
+
+#[test]
 fn test_round_to_decimals() {
     assert_query!("round(1.2345, 2)", 123 / 100);
 }

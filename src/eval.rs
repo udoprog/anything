@@ -133,11 +133,21 @@ fn pow(span: Span<u32>, base: Numeric, pow: Numeric) -> Result<Numeric> {
     let unit = if base.unit.is_empty() {
         base.unit
     } else {
-        pow.value
+        let n = pow
+            .value
             .numer()
             .to_i32()
-            .and_then(|n| base.unit.pow(n).ok())
-            .ok_or_else(|| Error::new(span, PowerOverflow))?
+            .ok_or_else(|| Error::new(span, PowerOverflow))?;
+
+        match base.unit.pow(n) {
+            Ok(unit) => unit,
+            Err(e) => {
+                return Err(Error::new(
+                    span,
+                    e.into_message(base.unit, Compound::empty()),
+                ))
+            }
+        }
     };
 
     if pow.value.is_zero() {

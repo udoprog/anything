@@ -15,6 +15,7 @@ pub(crate) enum CompoundError {
     Conversion,
     DivideByZero,
     PowerOverflow,
+    OffsetUnit(Unit),
 }
 
 impl CompoundError {
@@ -23,6 +24,9 @@ impl CompoundError {
             CompoundError::Conversion => Message::ConversionNotPossible { from, to },
             CompoundError::DivideByZero => Message::DivideByZero,
             CompoundError::PowerOverflow => Message::PowerOverflow,
+            CompoundError::OffsetUnit(unit) => Message::OffsetUnit {
+                unit: Compound::from_iter([(unit, (1, 0))]),
+            },
         }
     }
 }
@@ -211,7 +215,29 @@ impl Compound {
             names.insert(*unit, State { power, prefix });
         }
 
-        Ok(Compound::new(names))
+        let unit = Compound::new(names);
+        unit.check_offset()?;
+        Ok(unit)
+    }
+
+    /// An offset unit like `°C` is a point on a scale, so it cannot be squared
+    /// or combined with another temperature.
+    fn check_offset(&self) -> Result<(), CompoundError> {
+        let Some((unit, state)) = self.names.iter().find(|(unit, _)| unit.is_offset()) else {
+            return Ok(());
+        };
+
+        let temperatures = self
+            .names
+            .keys()
+            .filter(|unit| unit.is_offset() || **unit == Unit::Kelvin)
+            .count();
+
+        if state.power.unsigned_abs() != 1 || temperatures > 1 {
+            return Err(CompoundError::OffsetUnit(*unit));
+        }
+
+        Ok(())
     }
 
     /// Calculate multiplication factors for the given multiplication.
@@ -222,6 +248,9 @@ impl Compound {
         lhs: &mut Rational,
         rhs: &mut Rational,
     ) -> Result<Self, CompoundError> {
+        self.check_offset()?;
+        other.check_offset()?;
+
         if self.is_empty() {
             return other.pow(n);
         }
@@ -274,17 +303,17 @@ impl Compound {
         }
 
         // NB: reconstruct units if possible.
-        let der = lhs_der
-            .into_iter()
-            .map(|(u, p)| (u, p, 1))
-            .chain(rhs_der.into_iter().map(|(u, p)| (u, p, n)));
+        reconstruct(lhs_der, 1, lhs, &mut names)?;
+        reconstruct(rhs_der, n, rhs, &mut names)?;
 
-        reconstruct(der, lhs, &mut names)?;
-        return Ok(Compound::new(names));
+        let unit = Compound::new(names);
+        unit.check_offset()?;
+        return Ok(unit);
 
         /// Reconstruct names.
         fn reconstruct(
-            der: impl IntoIterator<Item = (Unit, i32, i32)>,
+            der: Vec<(Unit, i32)>,
+            n: i32,
             out: &mut Rational,
             names: &mut BTreeMap<Unit, State>,
         ) -> Result<(), CompoundError> {
@@ -292,7 +321,7 @@ impl Compound {
 
             // Step where we try to reconstruct some of the deconstructed names.
             // We use the left-hand side to guide us on possible alternatives.
-            for (unit, power, n) in der {
+            for (unit, power) in der {
                 powers.clear();
 
                 if !unit
@@ -330,11 +359,11 @@ impl Compound {
                 };
 
                 if let Some(conversion) = unit.conversion() {
-                    // So this is kinda complicated, so bear with me. `n` is the
-                    // original factor modifier, which we apply to mod_power to
-                    // get the original power back. Then we multiply by `-1`
-                    // because we want to shed the multiples here.
-                    apply_conversion(negate(mod_power)?, out, conversion)?;
+                    // `out` is the side which contributed the unit, so that an
+                    // offset is removed from the value it was added to. `n`
+                    // turns mod_power back into the power on that side, which
+                    // is negated to undo the conversion.
+                    apply_conversion(negate(multiply(mod_power, n)?)?, out, conversion)?;
                 }
             }
 

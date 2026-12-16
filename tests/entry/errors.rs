@@ -107,6 +107,15 @@ fn test_offset_unit_product() {
 }
 
 #[test]
+fn test_unit_with_trailing_input() {
+    for unit in ["m-1", "m+1", "m * s", "m)"] {
+        assert!(unit.parse::<anything::Compound>().is_err(), "{unit}");
+    }
+
+    assert!("m/s^-1 ".parse::<anything::Compound>().is_ok());
+}
+
+#[test]
 fn test_rational_zero() {
     let zero = Rational::integer(0);
     assert_eq!(Rational::new(1, 0), None);

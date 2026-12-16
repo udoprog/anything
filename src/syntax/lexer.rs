@@ -15,6 +15,9 @@ pub struct Lexer<'a> {
     source: &'a str,
     pos: usize,
     escape: bool,
+    /// Whether an operand may start here, so that `+` or `-` in front of a
+    /// number is its sign rather than an operator.
+    operand: bool,
 }
 
 impl<'a> Lexer<'a> {
@@ -24,6 +27,7 @@ impl<'a> Lexer<'a> {
             source,
             pos: 0,
             escape: false,
+            operand: true,
         }
     }
 
@@ -135,16 +139,9 @@ impl<'a> Lexer<'a> {
             kind,
         })
     }
-}
 
-impl Iterator for Lexer<'_> {
-    type Item = Token;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.escape {
-            return self.next_escape();
-        }
-
+    /// Next sequence outside of braces.
+    fn next_plain(&mut self) -> Option<Token> {
         let start = self.pos;
         let c = self.peek()?;
 
@@ -192,7 +189,7 @@ impl Iterator for Lexer<'_> {
             '+' => {
                 self.step();
 
-                if self.consume_number(false) {
+                if self.operand && self.consume_number(false) {
                     NUMBER
                 } else {
                     PLUS
@@ -201,7 +198,7 @@ impl Iterator for Lexer<'_> {
             '-' => {
                 self.step();
 
-                if self.consume_number(false) {
+                if self.operand && self.consume_number(false) {
                     NUMBER
                 } else {
                     DASH
@@ -243,6 +240,27 @@ impl Iterator for Lexer<'_> {
     }
 }
 
+impl Iterator for Lexer<'_> {
+    type Item = Token;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let token = if self.escape {
+            self.next_escape()?
+        } else {
+            self.next_plain()?
+        };
+
+        if token.kind != WHITESPACE {
+            self.operand = matches!(
+                token.kind,
+                STAR | STARSTAR | SLASH | PLUS | DASH | CARET | OPEN_PAREN | COMMA | TO
+            );
+        }
+
+        Some(token)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Lexer;
@@ -266,5 +284,18 @@ mod tests {
                 (TO, 2),
             ]
         );
+    }
+
+    #[test]
+    fn signed_numbers() {
+        for source in [
+            "-1", " +1", "*-1", "**-1", "/-1", "+-1", "--1", "^-1", "(-1", ",-1", "to -1",
+        ] {
+            assert_eq!(lex(source).last(), Some(&(NUMBER, 2)), "{source}");
+        }
+
+        for source in ["1-1", "1 +1", "a-1", "1%-1", "()-1", "{a}-1"] {
+            assert_eq!(lex(source).last(), Some(&(NUMBER, 1)), "{source}");
+        }
     }
 }

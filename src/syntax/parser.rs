@@ -120,8 +120,14 @@ impl<'a> Parser<'a> {
 
     /// Consume and parse a unit node.
     pub fn parse_unit(mut self) -> Result<Tree<Syntax, FlavorDefault>> {
-        if grammar::unit(&mut self, Skip::ZERO)?.is_none() {
-            self.bump_empty_node(ERROR)?;
+        let c = self.checkpoint()?;
+        let unit = grammar::unit(&mut self, Skip::ZERO)?;
+        let skip = self.count_skip();
+
+        // The whole input has to be a unit, so `m-1` is not read as `m`.
+        if unit.is_none() || self.nth(skip, 0) != EOF {
+            self.bump_until(EOF)?;
+            self.close_at(c, ERROR)?;
         }
 
         self.builder.build()
@@ -159,12 +165,6 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn checkpoint(&mut self) -> Result<Checkpoint<PointerU32>> {
         self.builder.checkpoint()
-    }
-
-    pub(crate) fn bump_empty_node(&mut self, kind: Syntax) -> Result<()> {
-        self.builder.open(kind)?;
-        self.builder.close()?;
-        Ok(())
     }
 
     pub(crate) fn bump_node(&mut self, kind: Syntax) -> Result<()> {

@@ -282,3 +282,28 @@ fn test_floor_and_ceil() {
     assert_query!("floor(-2) + 2", 0);
     assert_query!("ceil(-2) + 2", 0);
 }
+
+#[test]
+fn test_sign_without_spaces() {
+    assert_query!("10+1", 11);
+    assert_query!("10-1", 9);
+    assert_query!("10+2", 12);
+    assert_query!("2*(10+1)", 22);
+    assert_query!("(10)-1", 9);
+    assert_query!("10--1", 11);
+    assert_query!("10+-1", 9);
+    assert_query!("10m-1m", 9, m);
+    assert_query!("population finland-1 - population finland + 2", 1);
+}
+
+#[test]
+fn test_signed_numbers() {
+    // Expected values are offset since literals cannot be negative.
+    assert_query!("-1 + 2", 1);
+    assert_query!("2 * -3 + 7", 1);
+    assert_query!("(-1) + 2", 1);
+    assert_query!("round(1.25, -0)", 1);
+    assert_query!("2^-1", 1 / 2);
+    assert_query!("1e-3", 1 / 1000);
+    assert_query!("1e-3+1", 1001 / 1000);
+}

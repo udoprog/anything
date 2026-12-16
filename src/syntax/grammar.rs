@@ -171,6 +171,8 @@ fn value(p: &mut Parser<'_>, skip: Skip) -> Result<Option<Checkpoint<PointerU32>
             let c = p.checkpoint()?;
             p.bump()?;
 
+            let skip = p.count_skip();
+
             let skip = match operation(p, skip)? {
                 Some(skip) => skip,
                 None => return Ok(None),
@@ -188,6 +190,8 @@ fn value(p: &mut Parser<'_>, skip: Skip) -> Result<Option<Checkpoint<PointerU32>
 
 /// Parse an operation. An operation is [value]s separated by one or more
 /// operators of the same priority.
+///
+/// Returns the skip over the whitespace following the last operand.
 pub fn operation(p: &mut Parser<'_>, mut skip: Skip) -> Result<Option<Skip>> {
     let open = p.checkpoint()?;
 
@@ -239,7 +243,7 @@ pub fn operation(p: &mut Parser<'_>, mut skip: Skip) -> Result<Option<Skip>> {
         p.close_at(last, OPERATION)?;
     }
 
-    return Ok(Some(skip));
+    return Ok(Some(p.count_skip()));
 
     fn operand(
         p: &mut Parser<'_>,

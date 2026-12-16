@@ -129,15 +129,12 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn eat(&mut self, skip: Skip, expected: &[Syntax]) -> Result<bool> {
         for (n, k) in expected.iter().enumerate() {
-            match self.get(n) {
-                Some(t) if t.kind == *k => {}
-                _ => return Ok(false),
+            if self.nth(skip, n) != *k {
+                return Ok(false);
             }
         }
 
-        for _ in 0..skip.0 {
-            self.bump()?;
-        }
+        self.skip(skip)?;
 
         for _ in 0..expected.len() {
             self.bump()?;

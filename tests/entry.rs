@@ -174,6 +174,19 @@ fn test_ambiguous_lookup_is_deterministic() {
 }
 
 #[test]
+fn test_whitespace_around_parentheses() {
+    assert_query!("(1 + 2 )", 3);
+    assert_query!("( 1 )", 1);
+    assert_query!("( 1 + 2)*3", 9);
+    assert_query!(" (1 + 2)", 3);
+    assert_query!("1 + (2 * 3)", 7);
+    assert_query!("2 * (10 + 1)", 22);
+    assert_query!("2 * (3m)", 6, m);
+    assert_query!("round(1.5 )", 2);
+    assert_query!("round( 1.25 , 1 )", 13 / 10);
+}
+
+#[test]
 fn test_times() {
     assert_query!("1s + 59s to min", 1, min);
     assert_query!("5min + 55min to hour", 1, hr);

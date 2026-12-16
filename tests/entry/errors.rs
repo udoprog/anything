@@ -30,6 +30,14 @@ fn test_bad_unit_power() {
 }
 
 #[test]
+fn test_unmatched_close_paren() {
+    for expr in ["1 )", "1 * 2)", "1 * (2 + 3))"] {
+        let e = error(expr);
+        assert_eq!(format!("{e:#}"), "syntax error", "{expr}");
+    }
+}
+
+#[test]
 fn test_message_without_cause() {
     let e = error("1m / 0");
     assert_eq!(format!("{e:#}"), "divide by zero");

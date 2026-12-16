@@ -263,6 +263,15 @@ fn test_exponent_on_repeated_unit() {
 }
 
 #[test]
+fn test_chained_unit_division() {
+    assert_query!("1m/s/s", 1, m / s ^ 2);
+    assert_query!("9.8 m/s/s to m/s^2", 98 / 10, m / s ^ 2);
+    assert_query!("1m/s/s^2", 1, m / s ^ 3);
+    assert_query!("1m/s s^2", 1, m / s ^ 3);
+    assert_query!("1 kg m/s/s", 1, kg * m / s ^ 2);
+}
+
+#[test]
 fn test_round_to_decimals() {
     assert_query!("round(1.2345, 2)", 123 / 100);
 }

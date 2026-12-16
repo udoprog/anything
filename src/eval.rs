@@ -252,7 +252,7 @@ pub(crate) fn unit(
                 return Err(Error::new(span, Unexpected { kind }));
             }
             OP_DIV => {
-                current = if current == 1 { -1 } else { 1 };
+                current = -1;
             }
             WHITESPACE | OP_MUL => {}
             kind => {

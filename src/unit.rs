@@ -70,14 +70,6 @@ impl Unit {
         }
     }
 
-    /// Whether zero in this unit differs from zero in its base unit.
-    pub(crate) fn is_offset(&self) -> bool {
-        matches!(
-            self.conversion(),
-            Some(Conversion::Offset(..) | Conversion::Methods(..))
-        )
-    }
-
     pub(crate) fn prefix_bias(&self) -> i32 {
         match self {
             Unit::KiloGram => 3,

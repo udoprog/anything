@@ -15,7 +15,6 @@ pub(crate) enum CompoundError {
     Conversion,
     DivideByZero,
     PowerOverflow,
-    OffsetUnit(Unit),
 }
 
 impl CompoundError {
@@ -24,9 +23,6 @@ impl CompoundError {
             CompoundError::Conversion => Message::ConversionNotPossible { from, to },
             CompoundError::DivideByZero => Message::DivideByZero,
             CompoundError::PowerOverflow => Message::PowerOverflow,
-            CompoundError::OffsetUnit(unit) => Message::OffsetUnit {
-                unit: Compound::from_iter([(unit, (1, 0))]),
-            },
         }
     }
 }
@@ -193,17 +189,21 @@ impl Compound {
             }
         }
 
+        let absolute = other.is_absolute();
+
         for (name, state) in &other.names {
             *value *= prefix_factor(state.prefix, state.power)?;
 
             if let Some(conversion) = name.conversion() {
-                apply_conversion(state.power, value, conversion)?;
+                apply_conversion(state.power, value, conversion, absolute)?;
             }
         }
 
+        let absolute = self.is_absolute();
+
         for (name, state) in &self.names {
             if let Some(conversion) = name.conversion() {
-                apply_conversion(negate(state.power)?, value, conversion)?;
+                apply_conversion(negate(state.power)?, value, conversion, absolute)?;
             }
 
             *value *= prefix_factor(state.prefix, negate(state.power)?)?;
@@ -222,29 +222,14 @@ impl Compound {
             names.insert(*unit, State { power, prefix });
         }
 
-        let unit = Compound::new(names);
-        unit.check_offset()?;
-        Ok(unit)
+        Ok(Compound::new(names))
     }
 
-    /// An offset unit like `°C` is a point on a scale, so it cannot be squared
-    /// or combined with another temperature.
-    fn check_offset(&self) -> Result<(), CompoundError> {
-        let Some((unit, state)) = self.names.iter().find(|(unit, _)| unit.is_offset()) else {
-            return Ok(());
-        };
-
-        let temperatures = self
-            .names
-            .keys()
-            .filter(|unit| unit.is_offset() || **unit == Unit::Kelvin)
-            .count();
-
-        if state.power.unsigned_abs() != 1 || temperatures > 1 {
-            return Err(CompoundError::OffsetUnit(*unit));
-        }
-
-        Ok(())
+    /// Whether this is a single unit at power 1. An offset unit like `°C` is
+    /// then a point on its scale, and anywhere else a difference on it.
+    fn is_absolute(&self) -> bool {
+        let mut it = self.names.values();
+        matches!((it.next(), it.next()), (Some(state), None) if state.power == 1)
     }
 
     /// Calculate multiplication factors for the given multiplication.
@@ -255,9 +240,6 @@ impl Compound {
         lhs: &mut Rational,
         rhs: &mut Rational,
     ) -> Result<Self, CompoundError> {
-        self.check_offset()?;
-        other.check_offset()?;
-
         if self.is_empty() {
             return other.pow(n);
         }
@@ -297,7 +279,7 @@ impl Compound {
             *lhs *= prefix_factor(state.prefix, state.power)?;
 
             if let Some(conversion) = name.conversion() {
-                apply_conversion(state.power, lhs, conversion)?;
+                apply_conversion(state.power, lhs, conversion, false)?;
             }
         }
 
@@ -305,7 +287,7 @@ impl Compound {
             *rhs *= prefix_factor(state.prefix, state.power)?;
 
             if let Some(conversion) = name.conversion() {
-                apply_conversion(state.power, rhs, conversion)?;
+                apply_conversion(state.power, rhs, conversion, false)?;
             }
         }
 
@@ -313,9 +295,7 @@ impl Compound {
         reconstruct(lhs_der, 1, lhs, &mut names)?;
         reconstruct(rhs_der, n, rhs, &mut names)?;
 
-        let unit = Compound::new(names);
-        unit.check_offset()?;
-        return Ok(unit);
+        return Ok(Compound::new(names));
 
         /// Reconstruct names.
         fn reconstruct(
@@ -366,11 +346,12 @@ impl Compound {
                 };
 
                 if let Some(conversion) = unit.conversion() {
-                    // `out` is the side which contributed the unit, so that an
-                    // offset is removed from the value it was added to. `n`
+                    // `out` is the side which contributed the unit, so that a
+                    // conversion is undone on the value it was applied to. `n`
                     // turns mod_power back into the power on that side, which
                     // is negated to undo the conversion.
-                    apply_conversion(negate(multiply(mod_power, n)?)?, out, conversion)?;
+                    let power = negate(multiply(mod_power, n)?)?;
+                    apply_conversion(power, out, conversion, false)?;
                 }
             }
 
@@ -568,12 +549,29 @@ impl fmt::Display for Compound {
     }
 }
 
+/// Apply `conversion` to `ratio` for a unit raised to `pow`, or undo it for a
+/// negative `pow`. An offset is only applied to an `absolute` value: anywhere
+/// else an offset unit is a difference, which converts by its scale alone.
 fn apply_conversion(
     pow: i32,
     ratio: &mut Rational,
     conversion: Conversion,
+    absolute: bool,
 ) -> Result<(), CompoundError> {
     match conversion {
+        Conversion::Methods(methods) if !absolute => {
+            // The conversion is affine, so its scale is the distance between
+            // the converted values of 1 and 0.
+            let mut one = Rational::integer(1);
+            let mut zero = Rational::integer(0);
+            (methods.to)(&mut one).ok_or(CompoundError::DivideByZero)?;
+            (methods.to)(&mut zero).ok_or(CompoundError::DivideByZero)?;
+
+            *ratio *= (one - zero)
+                .checked_pow(pow)
+                .ok_or(CompoundError::DivideByZero)?;
+        }
+        Conversion::Offset(..) if !absolute => {}
         Conversion::Methods(methods) => {
             if pow.unsigned_abs() != 1 {
                 return Err(CompoundError::Conversion);

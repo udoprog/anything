@@ -81,32 +81,6 @@ fn test_unit_power_overflow() {
 }
 
 #[test]
-fn test_offset_unit_product() {
-    for (expr, unit) in [
-        ("2celsius * 2celsius", "°C"),
-        ("(2celsius)^2", "°C"),
-        ("(2fahrenheit)^-2", "°F"),
-        ("(2celsius*m)^2", "°C"),
-        ("2 / 2celsius / 2celsius", "°C"),
-        ("2celsius * 2m * 2celsius", "°C"),
-        // Another temperature squares it just as much.
-        ("2celsius * 2fahrenheit", "°F"),
-        ("2celsius * 2K", "°C"),
-        ("2K * 2celsius", "°C"),
-        // A written power cannot be multiplied either.
-        ("2 * 2celsius^2", "°C"),
-        ("2celsius^2 * 2m", "°C"),
-    ] {
-        let e = error(expr);
-        assert_eq!(
-            format!("{e:#}"),
-            format!("cannot raise or multiply offset unit `{unit}`"),
-            "{expr}"
-        );
-    }
-}
-
-#[test]
 fn test_unit_with_trailing_input() {
     for unit in ["m-1", "m+1", "m * s", "m)"] {
         assert!(unit.parse::<anything::Compound>().is_err(), "{unit}");

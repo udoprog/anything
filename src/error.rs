@@ -100,6 +100,4 @@ pub(crate) enum Message {
     BadSpan,
     #[message("unit power is out of range")]
     PowerOverflow,
-    #[message("cannot raise or multiply offset unit `{unit}`")]
-    OffsetUnit { unit: Compound },
 }

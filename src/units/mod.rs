@@ -50,7 +50,7 @@ pub static GFORCE: Derived = Derived {
     id: crate::generated::ids::GFORCE,
     vtable: &DerivedVtable {
         powers: ACCELERATION.vtable.powers,
-        format: |f, _| write!(f, "g"),
+        format: |f, _| write!(f, "gforce"),
         conversion: Some(Conversion::Factor(ConversionFraction {
             numer: 980665,
             denom: 100000,

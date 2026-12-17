@@ -61,8 +61,6 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
         return Err(Error::from(Message::IndexOrder));
     }
 
-    let thousand = Rational::integer(1000u32);
-
     let mut last_years = BTreeMap::<String, (u32, Rational)>::new();
 
     for row in it {
@@ -79,15 +77,18 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
             continue;
         };
 
-        let mut population = Rational::integer(0u32);
+        // Each age is given in thousands, with three decimals.
+        let mut people = 0u64;
 
         for index in first_index..=last_index {
             let Some(Data::Float(value)) = row.get(index) else {
                 continue;
             };
 
-            population += Rational::integer(*value as u64) * &thousand;
+            people += (*value * 1000.0).round() as u64;
         }
+
+        let population = Rational::integer(people);
 
         let mut names = Vec::new();
         names.push("population".into());

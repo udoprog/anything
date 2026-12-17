@@ -207,6 +207,13 @@ fn test_lookups_ignore_punctuation() {
 }
 
 #[test]
+fn test_small_populations() {
+    // Populations are given in thousands, and used to be rounded down to
+    // whole thousands for each age.
+    assert_query!("population falkland islands", 3498);
+}
+
+#[test]
 fn test_whitespace_around_parentheses() {
     assert_query!("(1 + 2 )", 3);
     assert_query!("( 1 )", 1);

@@ -98,7 +98,7 @@ fn main() -> ExitCode {
     }
 
     match run(opts) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             // Unlike `eprintln!`, this does not panic if stderr is closed.
             let _ = writeln!(io::stderr(), "Error: {error:#}");
@@ -141,10 +141,12 @@ fn arguments(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
     options
 }
 
-fn run(opts: Opts) -> Result<(), Error> {
+/// Run `any`, which fails if anything in the query was an error.
+fn run(opts: Opts) -> Result<ExitCode, Error> {
     #[cfg(feature = "self-update")]
     if opts.self_update {
-        return self_update(opts.force);
+        self_update(opts.force)?;
+        return Ok(ExitCode::SUCCESS);
     }
 
     let mut out = StandardStream::stdout(ColorChoice::Auto);
@@ -174,12 +176,15 @@ fn run(opts: Opts) -> Result<(), Error> {
         parsed.emit(&mut out).context(Message::WritingOutput)?;
     }
 
+    let mut code = ExitCode::SUCCESS;
+
     for value in anything::query(&parsed, &db, options, &mut descriptions) {
         match value {
             Ok(value) => {
                 write_value(&mut out, &value, opts.exact).context(Message::WritingOutput)?;
             }
             Err(e) => {
+                code = ExitCode::FAILURE;
                 let message = format!("{e:#}");
                 let labels = vec![Label::primary(id, e.range()).with_message(&message)];
                 let diagnostic = Diagnostic::error()
@@ -193,7 +198,7 @@ fn run(opts: Opts) -> Result<(), Error> {
 
     write_descriptions(&mut out, &db, descriptions).context(Message::WritingOutput)?;
 
-    Ok(())
+    Ok(code)
 }
 
 /// Replace the running `any` with the latest release on GitHub.

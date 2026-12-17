@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use anything::{Constant, Rational, Source};
@@ -63,7 +63,7 @@ pub async fn download(analyzer: &Analyzer, db: &mut Db, sources: &mut Sources) -
 
     let thousand = Rational::integer(1000u32);
 
-    let mut last_years = HashMap::<String, (u32, Rational)>::new();
+    let mut last_years = BTreeMap::<String, (u32, Rational)>::new();
 
     for row in it {
         let region = row

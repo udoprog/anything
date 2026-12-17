@@ -7,6 +7,4 @@ publish = false
 serde = { version = "1.0.160", features = ["derive"] }
 toml = "1.1.2"
 genco = "0.20.0"
-reqwest = "0.13.3"
-tokio = { version = "1.27.0", features = ["full"] }
 because = "0.2.2"

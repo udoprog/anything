@@ -868,9 +868,7 @@ version = "0.0.0"
 dependencies = [
  "because",
  "genco",
- "reqwest",
  "serde",
- "tokio",
  "toml",
 ]
 

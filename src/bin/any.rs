@@ -21,6 +21,7 @@ use codespan_reporting::files::{Files, SimpleFiles};
 use codespan_reporting::term;
 use codespan_reporting::term::termcolor::{ColorChoice, StandardStream};
 use num::One;
+use std::ffi::OsString;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -65,7 +66,7 @@ const VERSION: &str = match option_env!("ANYTHING_VERSION") {
 
 /// Calculate everything and nothing with perfect precision.
 #[derive(Debug, Parser)]
-#[command(name = "any", version = VERSION, allow_negative_numbers = true)]
+#[command(name = "any", version = VERSION)]
 struct Opts {
     /// Describe the looked up components in the expression.
     #[arg(long)]
@@ -89,7 +90,7 @@ struct Opts {
 }
 
 fn main() -> ExitCode {
-    let opts = Opts::parse();
+    let opts = Opts::parse_from(arguments(std::env::args_os()));
 
     if let Err(error) = pretty_env_logger::try_init() {
         let _ = writeln!(io::stderr(), "Error: initializing logging: {error}");
@@ -104,6 +105,40 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Sort the arguments into options and the query, so that a query can start
+/// with a `-`, as in `any -40 °C to °F` or `any -pi`.
+///
+/// Options are the arguments which start with `--`, and `-h` and `-V`.
+/// Everything else, and everything after a `--`, is part of the query.
+fn arguments(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
+    let mut args = args.into_iter();
+    let mut options = Vec::new();
+    let mut query = Vec::new();
+
+    options.extend(args.next());
+
+    while let Some(arg) = args.next() {
+        if arg == "--" {
+            query.extend(args.by_ref());
+            break;
+        }
+
+        let is_option = arg
+            .to_str()
+            .is_some_and(|arg| arg.starts_with("--") || matches!(arg, "-h" | "-V"));
+
+        if is_option {
+            options.push(arg);
+        } else {
+            query.push(arg);
+        }
+    }
+
+    options.push(OsString::from("--"));
+    options.extend(query);
+    options
 }
 
 fn run(opts: Opts) -> Result<(), Error> {
@@ -249,4 +284,34 @@ fn write_descriptions(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sorted(args: &[&str]) -> Vec<String> {
+        let args = args.iter().map(OsString::from);
+        let args = arguments(args);
+        args.into_iter()
+            .map(|arg| arg.into_string().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn queries_starting_with_a_dash() {
+        assert_eq!(
+            sorted(&["any", "-40 °C", "to", "°F", "--exact"]),
+            ["any", "--exact", "--", "-40 °C", "to", "°F"]
+        );
+        assert_eq!(
+            sorted(&["any", "-5", "+", "3"]),
+            ["any", "--", "-5", "+", "3"]
+        );
+        assert_eq!(sorted(&["any", "-V"]), ["any", "-V", "--"]);
+        assert_eq!(
+            sorted(&["any", "--describe", "--", "--exact"]),
+            ["any", "--describe", "--", "--exact"]
+        );
+    }
 }

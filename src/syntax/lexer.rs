@@ -85,7 +85,13 @@ impl<'a> Lexer<'a> {
     fn consume_word(&mut self) -> bool {
         let start = self.pos;
 
-        while let Some('a'..='z' | 'A'..='Z' | '0'..='9' | '°' | '\'') = self.peek() {
+        // Letters of any script, so that names like `π`, `Ω` and the `μ` in
+        // `μm` are words.
+        while let Some(c) = self.peek() {
+            if !(c.is_alphabetic() || matches!(c, '0'..='9' | '°' | '\'')) {
+                break;
+            }
+
             self.step();
         }
 
@@ -284,6 +290,13 @@ mod tests {
                 (TO, 2),
             ]
         );
+    }
+
+    #[test]
+    fn unicode_words() {
+        assert_eq!(lex("π"), [(WORD, 2)]);
+        assert_eq!(lex("3μm"), [(NUMBER, 1), (WORD, 3)]);
+        assert_eq!(lex("3Ω"), [(NUMBER, 1), (WORD, 2)]);
     }
 
     #[test]

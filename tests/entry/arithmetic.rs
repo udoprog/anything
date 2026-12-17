@@ -56,3 +56,10 @@ fn test_chains_stay_flat() {
     let (_, depth) = root_kinds(&format!("{}1", "1*1+".repeat(100)));
     assert_eq!(depth, 2);
 }
+
+#[test]
+fn test_names_outside_of_ascii() {
+    assert_eq!(query!("π"), query!("pi"));
+    assert_eq!(query!("2 * τ"), query!("2 * tau"));
+    assert_query!("3Ω", 3, Ω);
+}

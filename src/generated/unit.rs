@@ -363,6 +363,7 @@ enum Combined {
     #[token("milli")]
     Milli,
     #[token("μ")]
+    #[token("µ")]
     #[token("micro")]
     Micro,
     #[token("n")]

@@ -100,3 +100,10 @@ fn test_imperial_addition() {
     assert_query!("5yd + 3ft", 6 / 1, yd);
     assert_query!("5mi + 1760yd", 6 / 1, mi);
 }
+
+#[test]
+fn test_micro() {
+    assert_query!("3μm to nm", 3000, nm);
+    // The micro sign that keyboards type, not the Greek letter.
+    assert_query!("3µm to nm", 3000, nm);
+}

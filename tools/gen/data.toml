@@ -574,7 +574,7 @@ names = ["m", "milli"]
 prefix = "MILLI"
 [[prefixes]]
 variant = "Micro"
-names = ["μ", "micro"]
+names = ["μ", "µ", "micro"]
 prefix = "MICRO"
 [[prefixes]]
 variant = "Nano"

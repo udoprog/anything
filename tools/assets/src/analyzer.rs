@@ -8,27 +8,22 @@ pub struct Analyzer {
 }
 
 impl Analyzer {
-    /// Filter a word with the analyzer.
-    pub(crate) fn filter<'a>(&'a self, word: &'a str) -> impl Iterator<Item = Box<str>> + 'a {
-        let it = word.split(split_fn);
+    /// The words of `text` which are not stop words, in lowercase.
+    ///
+    /// A word is made of letters and digits, and everything else separates
+    /// them, like lookups do.
+    pub(crate) fn filter<'a>(&'a self, text: &'a str) -> impl Iterator<Item = Box<str>> + 'a {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .filter_map(move |word| {
+                let word = word.to_lowercase();
 
-        return it.filter_map(move |word| {
-            let word = word.to_lowercase();
-
-            if self.stop_words.contains(&word) {
-                None
-            } else {
-                Some(word.into())
-            }
-        });
-
-        fn split_fn(c: char) -> bool {
-            if c.is_whitespace() {
-                return true;
-            }
-
-            matches!(c, '/' | '-')
-        }
+                if self.stop_words.contains(&word) {
+                    None
+                } else {
+                    Some(word.into())
+                }
+            })
     }
 }
 

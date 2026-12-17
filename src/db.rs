@@ -11,7 +11,7 @@ use tantivy::query::QueryParser;
 use tantivy::schema::{
     Field, IndexRecordOption, Schema, TextFieldIndexing, TextOptions, Value, STORED,
 };
-use tantivy::tokenizer::{LowerCaser, NgramTokenizer, TextAnalyzer};
+use tantivy::tokenizer::{AsciiFoldingFilter, LowerCaser, NgramTokenizer, TextAnalyzer};
 use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument};
 
 use crate::compound::Compound;
@@ -154,7 +154,11 @@ impl Db {
 
         let ngram = NgramTokenizer::new(1, 7, true).context(Message::OpeningIndex)?;
 
-        let tokenizer = TextAnalyzer::builder(ngram).filter(LowerCaser).build();
+        // Accents are folded, so that `cote` finds Côte d'Ivoire.
+        let tokenizer = TextAnalyzer::builder(ngram)
+            .filter(LowerCaser)
+            .filter(AsciiFoldingFilter)
+            .build();
 
         index.tokenizers().register("ngram", tokenizer);
 
@@ -224,6 +228,16 @@ impl Db {
     /// Constants which have every word of it as a token rank above those which
     /// only match by prefix, regardless of score.
     pub(crate) fn lookup(&self, text: &str) -> Result<Option<Match>, Error> {
+        // Only the words are searched for, so that what is between them isn't
+        // read as the syntax of a query: the `-` in `guinea-bissau` would
+        // exclude `bissau`, and the `'` in `d'ivoire` is an error.
+        let text = words(text);
+        let text = text.as_str();
+
+        if text.is_empty() {
+            return Ok(None);
+        }
+
         let searcher = self.reader.searcher();
 
         let query_parser = QueryParser::for_index(&self.index, vec![self.field_name]);
@@ -326,6 +340,27 @@ struct Tokens<'a> {
     tokens: Vec<&'a str>,
 }
 
+/// The words of `text`, in lowercase and separated by single spaces.
+///
+/// A word is made of letters and digits, and everything else separates them.
+fn words(text: &str) -> String {
+    let mut out = String::new();
+
+    for word in text.split(|c: char| !c.is_alphanumeric()) {
+        if word.is_empty() {
+            continue;
+        }
+
+        if !out.is_empty() {
+            out.push(' ');
+        }
+
+        out.extend(word.chars().flat_map(char::to_lowercase));
+    }
+
+    out
+}
+
 /// Number of words in the query which are among the tokens, ignoring case.
 fn exact_words(query: &str, tokens: &[impl AsRef<str>]) -> usize {
     query
@@ -391,7 +426,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{tie_key, Constant};
+    use super::{tie_key, words, Constant};
     use crate::compound::Compound;
     use crate::rational::Rational;
 
@@ -403,6 +438,17 @@ mod tests {
             value: Rational::integer(1u32),
             unit: Compound::empty(),
         }
+    }
+
+    #[test]
+    fn words_of_a_query() {
+        assert_eq!(
+            words("population Guinea-Bissau"),
+            "population guinea bissau"
+        );
+        assert_eq!(words("Côte d'Ivoire"), "côte d ivoire");
+        assert_eq!(words(" (a)  OR b* "), "a or b");
+        assert_eq!(words("-"), "");
     }
 
     #[test]

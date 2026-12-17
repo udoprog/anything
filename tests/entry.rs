@@ -195,6 +195,18 @@ fn test_exact_tokens_rank_above_prefixes() {
 }
 
 #[test]
+fn test_lookups_ignore_punctuation() {
+    for (query, expected) in [
+        ("population côte d'ivoire", "Population of Côte d'Ivoire in 2023"),
+        ("population cote divoire", "Population of Côte d'Ivoire in 2023"),
+        ("{population guinea-bissau}", "Population of Guinea-Bissau in 2023"),
+        ("population turkiye", "Population of Türkiye in 2023"),
+    ] {
+        assert_eq!(used_constants(query), [expected.into()], "{query}");
+    }
+}
+
+#[test]
 fn test_whitespace_around_parentheses() {
     assert_query!("(1 + 2 )", 3);
     assert_query!("( 1 )", 1);

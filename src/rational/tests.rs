@@ -85,6 +85,27 @@ fn test_display() {
 }
 
 #[test]
+fn test_display_big() {
+    let spec = DisplaySpec {
+        limit: 4,
+        exponent_limit: 6,
+        show_continuation: true,
+    };
+
+    let display = |s: &str| s.parse::<Rational>().unwrap().display(&spec).to_string();
+
+    // Exact numbers are shown without trailing zeros or a continuation.
+    assert_eq!(display("100000000"), "1e8");
+    assert_eq!(display("597e22"), "5.97e24");
+    assert_eq!(display("-123400000"), "-1.234e8");
+    assert_eq!(display("123450000"), "1.2345e8");
+    // A digit that is not shown is marked with a continuation.
+    assert_eq!(display("123456789"), "1.2345…e8");
+    assert_eq!(display("100000001"), "1.0000…e8");
+    assert_eq!(display("100000000.5"), "1.0000…e8");
+}
+
+#[test]
 fn deserialize() {
     let r = Rational::new(1u32, 100u32).unwrap();
     let s = serde_json::to_string(&r).unwrap();

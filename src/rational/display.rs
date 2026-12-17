@@ -36,7 +36,11 @@ impl<'a> Display<'a> {
         Self { rational, spec }
     }
 
-    /// Format a big number.
+    /// Format a big number, as a single digit and up to `limit` more
+    /// followed by its exponent.
+    ///
+    /// The continuation is only shown when a digit which is not zero is left
+    /// out, and an exact number is shown without trailing zeros.
     fn format_big(
         &self,
         f: &mut fmt::Formatter<'_>,
@@ -50,46 +54,50 @@ impl<'a> Display<'a> {
         }
 
         let string = div.to_string();
-        let mut it = string.chars().peekable();
+        let mut digits = string.chars();
 
-        if let Some(d) = it.next() {
-            fmt::Display::fmt(&d, f)?;
+        if let Some(d) = digits.next() {
+            f.write_char(d)?;
         }
 
-        if it.peek().is_some() {
-            f.write_char('.')?;
-        }
+        let mut mantissa = String::new();
+        let mut shown = 0usize;
+        let mut exp = 0usize;
+        let mut exact = true;
 
-        let mut used = 0usize;
+        for d in digits {
+            exp = exp.saturating_add(1);
 
-        for d in (&mut it).take(self.spec.limit) {
-            fmt::Display::fmt(&d, f)?;
-            used = used.saturating_add(1);
-        }
-
-        let dot = if it.peek().is_some() {
-            true
-        } else {
-            let remaining = self.spec.limit.saturating_sub(used);
-
-            if remaining > 0 {
-                let mut it = emit(&mut rem, den);
-
-                for d in (&mut it).take(remaining) {
-                    fmt::Display::fmt(&d, f)?;
-                }
-
-                it.next().is_some()
-            } else {
-                false
+            if shown < self.spec.limit {
+                mantissa.push(d);
+                shown = shown.saturating_add(1);
+            } else if d != '0' {
+                exact = false;
             }
-        };
+        }
 
-        if dot && self.spec.show_continuation {
+        for d in emit(&mut rem, den).take(self.spec.limit.saturating_sub(shown)) {
+            if let Some(d) = char::from_digit(d.into(), 10) {
+                mantissa.push(d);
+            }
+        }
+
+        if !rem.is_zero() {
+            exact = false;
+        }
+
+        if exact {
+            mantissa.truncate(mantissa.trim_end_matches('0').len());
+        }
+
+        if !mantissa.is_empty() {
+            f.write_char('.')?;
+            f.write_str(&mantissa)?;
+        }
+
+        if !exact && self.spec.show_continuation {
             f.write_char('…')?;
         }
-
-        let exp = it.count().saturating_add(used);
 
         if exp > 0 {
             f.write_char('e')?;

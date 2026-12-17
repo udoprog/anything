@@ -2,9 +2,9 @@
 
 anything is a single program, `any`, with everything that it knows built in.
 
-Prebuilt binaries are published for x86\_64 Linux and aarch64 macOS on every
-[release](https://github.com/udoprog/anything/releases), along with `.rpm` and
-`.deb` packages for x86\_64 Linux.
+Prebuilt binaries are published for x86\_64 Linux, aarch64 macOS and x86\_64
+Windows on every [release](https://github.com/udoprog/anything/releases), along
+with `.rpm` and `.deb` packages for x86\_64 Linux.
 
 ## With the install script
 
@@ -25,6 +25,12 @@ If the directory isn't in your `PATH`, add it to your shell profile:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+## On Windows
+
+Download `anything-<version>-x86_64-windows.zip` from the latest
+[release](https://github.com/udoprog/anything/releases), and put the `any.exe`
+in it in a directory that is in your `PATH`.
+
 ## With a package
 
 Every release has an `.rpm` and a `.deb` for x86\_64 Linux. Download the one for
@@ -40,8 +46,7 @@ With a recent Rust toolchain:
 cargo install --locked anything
 ```
 
-This is also how to install it on platforms without a prebuilt binary, such as
-Windows.
+This is also how to install it on platforms without a prebuilt binary.
 
 ## Updating
 

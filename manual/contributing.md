@@ -135,7 +135,7 @@ Releases are built by the Release workflow when a version is tagged:
 1. Change the `version` in `Cargo.toml`, and commit it.
 2. Tag the commit with the version, such as `0.2.0`, and push the tag.
 
-The workflow builds `any` for x86\_64 Linux and aarch64 macOS, and publishes a
-GitHub release with archives named `anything-<version>-<arch>-<os>.tar.gz`,
-which the install script and `any --self-update` install from, along with an
-`.rpm` and a `.deb`. Publish the crate with `cargo publish`.
+The workflow builds `any` for x86\_64 Linux, aarch64 macOS and x86\_64 Windows,
+and publishes a GitHub release with archives named
+`anything-<version>-<arch>-<os>.tar.gz` (`.zip` on Windows), which the install
+script and `any --self-update` install from, along with an `.rpm` and a `.deb`. Publish the crate with `cargo publish`.

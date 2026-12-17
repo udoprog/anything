@@ -26,8 +26,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest }
-          - { os: ubuntu-latest }
+          - { os: macos-latest, archive: gzip }
+          - { os: ubuntu-latest, archive: gzip }
+          - { os: windows-latest, archive: zip }
     steps:
       - uses: udoprog/actions@kick
       - uses: actions/checkout@v7
@@ -38,7 +39,7 @@ jobs:
       - run: cargo build --release --bin any
         env:
           ANYTHING_VERSION: ${{steps.release.outputs.version}}
-      - run: kick gzip --output dist
+      - run: kick ${{matrix.archive}} --output dist
       - uses: actions/upload-artifact@v7
         with:
           name: dist-${{matrix.os}}

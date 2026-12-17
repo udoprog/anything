@@ -85,10 +85,8 @@ pub struct Planet {
 
 /// Download and format planetary constants.
 async fn download_planets(db: &mut Db) -> Result<()> {
-    println!("Downloading planets");
     let planets = cache::get("planets", PLANETS_URL).await?;
 
-    println!("Deserializing planets");
     let planets: Vec<Planet> =
         serde_json::from_slice(&planets).context(Message::Deserializing { name: "planets" })?;
 

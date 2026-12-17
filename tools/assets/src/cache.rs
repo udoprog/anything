@@ -6,13 +6,23 @@ use std::io::Cursor;
 use std::io::Read;
 use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::fs;
 
 use crate::error::{Message, Result};
 
 const CACHE: &str = "cache";
 
-/// Get a cached value.
+/// Whether to download again what is already in the cache.
+static REFRESH: AtomicBool = AtomicBool::new(false);
+
+/// Download everything again instead of using what is in the cache.
+pub fn refresh() {
+    REFRESH.store(true, Ordering::Relaxed);
+}
+
+/// Get a cached value, or download it if it isn't cached or when
+/// [`refresh`]ing.
 pub async fn get(name: &str, url: &str) -> Result<Bytes> {
     let cache = Path::new(CACHE);
 
@@ -27,7 +37,7 @@ pub async fn get(name: &str, url: &str) -> Result<Bytes> {
         path: cache_path.clone(),
     };
 
-    if cache_path.is_file() {
+    if cache_path.is_file() && !REFRESH.load(Ordering::Relaxed) {
         let bytes = fs::read(&cache_path).await.with_context(reading)?;
         let mut reader = GzDecoder::new(Cursor::new(bytes));
         let mut out = Vec::new();
@@ -35,8 +45,12 @@ pub async fn get(name: &str, url: &str) -> Result<Bytes> {
         return Ok(out.into());
     }
 
+    println!("Downloading {url}");
     let downloading = || Message::Downloading { url: url.into() };
-    let res = reqwest::get(url).await.with_context(downloading)?;
+    let res = reqwest::get(url)
+        .await
+        .and_then(|res| res.error_for_status())
+        .with_context(downloading)?;
     let bytes = res.bytes().await.with_context(downloading)?;
 
     let compressing = || Message::Compressing { name: name.into() };

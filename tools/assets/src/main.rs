@@ -14,7 +14,13 @@ async fn main() -> ExitCode {
     }
 }
 
+/// Build the databases in `db` from their sources, which are downloaded once
+/// and kept in `cache`. With `--refresh` they are downloaded again.
 async fn run() -> Result<()> {
+    if std::env::args().skip(1).any(|arg| arg == "--refresh") {
+        assets::cache::refresh();
+    }
+
     let analyzer = assets::analyzer::Analyzer::default();
     let mut sources = db::Sources::default();
 

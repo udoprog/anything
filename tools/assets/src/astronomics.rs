@@ -4,6 +4,7 @@ use crate::helpers;
 use crate::{cache, db::Sources};
 use anything::{Compound, Constant, Rational, Source};
 use because::Context;
+use num::Zero;
 use serde::Deserialize;
 
 const SOURCE: u64 = 0x2cf06db8998f8888;
@@ -195,13 +196,17 @@ async fn download_satellites(db: &mut Db) -> Result<()> {
     for s in satellites {
         let search_name = Box::<str>::from(s.name.to_lowercase());
 
-        db.constants.push(Constant {
-            source: Some(SOURCE),
-            tokens: vec![search_name.clone(), "mass".into()],
-            description: format!("Mass of the satellite {}", s.name).into(),
-            unit: parse_unit("kg")?,
-            value: divide(&(s.gm * &kmc_to_mc), &big_g)?,
-        });
+        // The factsheet gives a GM of zero for satellites whose mass is not
+        // known.
+        if !s.gm.is_zero() {
+            db.constants.push(Constant {
+                source: Some(SOURCE),
+                tokens: vec![search_name.clone(), "mass".into()],
+                description: format!("Mass of the satellite {}", s.name).into(),
+                unit: parse_unit("kg")?,
+                value: divide(&(s.gm * &kmc_to_mc), &big_g)?,
+            });
+        }
 
         db.constants.push(Constant {
             source: Some(SOURCE),

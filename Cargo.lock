@@ -108,6 +108,7 @@ dependencies = [
  "bytes",
  "calamine",
  "flate2",
+ "num",
  "reqwest",
  "serde",
  "serde_cbor",

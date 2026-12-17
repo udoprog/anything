@@ -15,6 +15,7 @@
 
 use anything::rational::DisplaySpec;
 use because::Context as _;
+use clap::Parser;
 use codespan_reporting::diagnostic::{Diagnostic, Label};
 use codespan_reporting::files::{Files, SimpleFiles};
 use codespan_reporting::term;
@@ -22,7 +23,6 @@ use codespan_reporting::term::termcolor::{ColorChoice, StandardStream};
 use num::One;
 use std::io::{self, Write};
 use std::process::ExitCode;
-use structopt::StructOpt;
 
 #[derive(because::Error)]
 struct Error {
@@ -38,6 +38,12 @@ enum Message {
     ParsingQuery,
     #[message("writing output")]
     WritingOutput,
+    #[cfg(feature = "self-update")]
+    #[message("looking for a newer release of any")]
+    CheckingForUpdate,
+    #[cfg(feature = "self-update")]
+    #[message("updating any")]
+    Updating,
 }
 
 #[derive(Debug, because::Source)]
@@ -46,29 +52,44 @@ enum Source {
     Database(anything::DbError),
     Query(anything::Error),
     Files(codespan_reporting::files::Error),
+    #[cfg(feature = "self-update")]
+    Update(reinstallme::reinstall::Error),
 }
 
-#[derive(Debug, StructOpt)]
-#[structopt(
-    name = "any",
-    about = "Calculate everything and nothing with perfect precision."
-)]
+/// The version of `any`, which a release build is given through
+/// `ANYTHING_VERSION`.
+const VERSION: &str = match option_env!("ANYTHING_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+/// Calculate everything and nothing with perfect precision.
+#[derive(Debug, Parser)]
+#[command(name = "any", version = VERSION, allow_negative_numbers = true)]
 struct Opts {
     /// Describe the looked up components in the expression.
-    #[structopt(long)]
+    #[arg(long)]
     describe: bool,
     /// Show the exact fractional result.
-    #[structopt(long)]
+    #[arg(long)]
     exact: bool,
     /// Dump syntax tree.
-    #[structopt(long)]
+    #[arg(long)]
     syntax: bool,
+    /// Replace this `any` with its latest release, and exit.
+    #[cfg(feature = "self-update")]
+    #[arg(long)]
+    self_update: bool,
+    /// With --self-update, install the latest release even if it isn't newer.
+    #[cfg(feature = "self-update")]
+    #[arg(long, requires = "self_update")]
+    force: bool,
     /// The query to run.
     query: Vec<String>,
 }
 
 fn main() -> ExitCode {
-    let opts = Opts::from_args();
+    let opts = Opts::parse();
 
     if let Err(error) = pretty_env_logger::try_init() {
         let _ = writeln!(io::stderr(), "Error: initializing logging: {error}");
@@ -86,6 +107,11 @@ fn main() -> ExitCode {
 }
 
 fn run(opts: Opts) -> Result<(), Error> {
+    #[cfg(feature = "self-update")]
+    if opts.self_update {
+        return self_update(opts.force);
+    }
+
     let mut out = StandardStream::stdout(ColorChoice::Auto);
 
     let query = opts.query.join(" ");
@@ -131,6 +157,39 @@ fn run(opts: Opts) -> Result<(), Error> {
     }
 
     write_descriptions(&mut out, &db, descriptions).context(Message::WritingOutput)?;
+
+    Ok(())
+}
+
+/// Replace the running `any` with the latest release on GitHub.
+#[cfg(feature = "self-update")]
+fn self_update(force: bool) -> Result<(), Error> {
+    use reinstallme::reinstall::{Check, Event, Reporter, Update};
+
+    let reporter = Reporter::new(|event| {
+        if let Event::Downloading { version, .. } = event {
+            let _ = writeln!(io::stderr(), "Downloading any {version}");
+        }
+    });
+
+    // Releases are archives named after the package, with `any` in them.
+    let update = Update::new("anything", "udoprog/anything", VERSION)
+        .binary("any")
+        .force(force)
+        .reporter(reporter);
+
+    let mut out = io::stdout();
+
+    match update.check().context(Message::CheckingForUpdate)? {
+        Check::UpToDate { current, .. } => {
+            writeln!(out, "any {current} is up to date").context(Message::WritingOutput)?;
+        }
+        Check::Available(pending) => {
+            let (from, to) = (pending.current().to_owned(), pending.latest().to_owned());
+            pending.install().context(Message::Updating)?;
+            writeln!(out, "Updated any from {from} to {to}").context(Message::WritingOutput)?;
+        }
+    }
 
     Ok(())
 }

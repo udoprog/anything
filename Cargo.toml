@@ -7,10 +7,18 @@ rust-version = "1.91"
 description = "Calculate everything and nothing with perfect precision."
 documentation = "https://docs.rs/anything"
 readme = "README.md"
+homepage = "https://udoprog.github.io/anything/"
 repository = "https://github.com/udoprog/anything"
 license = "MIT OR Apache-2.0"
 keywords = ["cli", "language", "scripting"]
-categories = ["command-line-interface"]
+categories = ["command-line-utilities", "mathematics", "science"]
+exclude = ["/site", "/manual", "/.github", "/tools", "/cache"]
+
+[features]
+default = ["self-update"]
+# Lets the `any` binary replace itself with the latest release
+# (`any --self-update`).
+self-update = ["dep:reinstallme"]
 
 [dependencies]
 num = { version = "0.4.0", features = ["serde"] }
@@ -28,8 +36,9 @@ serde_cbor = "0.11.2"
 pretty_env_logger = "0.6"
 
 flate2 = "1.0.25"
-structopt = "0.3.26"
+clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
 because = "0.2.2"
+reinstallme = { version = "0.1.4", features = ["reinstall"], optional = true }
 
 [workspace]
 members = [

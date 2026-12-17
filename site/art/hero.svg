@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 480" role="img" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" aria-label="A sheet of graph paper with a ruler, a thermometer, the Earth and its Moon, and cards with questions and their answers: 3dl to m^3 is 0.0003 m³, 0.1 + 0.2 is 0.3, and earth mass / moon mass is 81.271052924644….">
+<rect x="30" y="30" width="540" height="420" rx="18" style="fill:var(--art-paper, #fffaf0);stroke:var(--art-edge, #e4dbc2);stroke-width:2"/>
+<path d="M50 32V448M70 32V448M90 32V448M110 32V448M130 32V448M150 32V448M170 32V448M190 32V448M210 32V448M230 32V448M250 32V448M270 32V448M290 32V448M310 32V448M330 32V448M350 32V448M370 32V448M390 32V448M410 32V448M430 32V448M450 32V448M470 32V448M490 32V448M510 32V448M530 32V448M550 32V448M32 50H568M32 70H568M32 90H568M32 110H568M32 130H568M32 150H568M32 170H568M32 190H568M32 210H568M32 230H568M32 250H568M32 270H568M32 290H568M32 310H568M32 330H568M32 350H568M32 370H568M32 390H568M32 410H568M32 430H568" style="fill:none;stroke:var(--art-grid, #ece3ca);stroke-width:1"/>
+<ellipse cx="430" cy="165" rx="118" ry="40" transform="rotate(-18 430 165)" style="fill:none;stroke:var(--art-muted, #8a8471);stroke-width:1.5;stroke-dasharray:4 6"/>
+<g data-art="earth"><circle cx="430" cy="165" r="62" style="fill:var(--art-sea, #3f7fd0)"/>
+<path d="M392 128c14-10 34-8 40 4s-6 18 4 30-4 28-20 24-14-20-26-22-14-26 2-36z" style="fill:var(--art-land, #6bbf7a)"/>
+<path d="M446 118c12-4 28 2 34 14s-4 14-14 12-24 4-26-8 0-16 6-18z" style="fill:var(--art-land, #6bbf7a)"/>
+<path d="M452 186c10-6 26-4 28 6s-10 20-22 20-16-20-6-26z" style="fill:var(--art-land, #6bbf7a)"/>
+<circle cx="430" cy="165" r="62" style="fill:none;stroke:var(--art-ink, #1d2b4a);stroke-opacity:0.15;stroke-width:3"/></g>
+<g data-art="moon"><circle cx="531" cy="118" r="14" style="fill:var(--art-moon, #c9cbd1)"/><circle cx="527" cy="114" r="3.5" style="fill:var(--art-moon-dark, #a7aab3)"/><circle cx="536" cy="123" r="2.5" style="fill:var(--art-moon-dark, #a7aab3)"/></g>
+<text x="330" y="92" font-size="34" font-family="Georgia, 'Times New Roman', serif" font-style="italic" style="fill:var(--art-muted, #8a8471)">π</text>
+<g data-art="thermometer"><rect x="496" y="236" width="18" height="150" rx="9" style="fill:var(--art-glass, #f3f6fa);stroke:var(--art-edge, #e4dbc2);stroke-width:2"/>
+<rect x="501" y="300" width="8" height="96" rx="4" style="fill:var(--art-red, #e2574c)"/>
+<circle cx="505" cy="400" r="17" style="fill:var(--art-red, #e2574c);stroke:var(--art-paper, #fffaf0);stroke-width:3"/>
+<path d="M514 252h8" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 264h5" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 276h8" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 288h5" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 300h8" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 312h5" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 324h8" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 336h5" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 348h8" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<path d="M514 360h5" style="stroke:var(--art-muted, #8a8471);stroke-width:1.5"/>
+<text x="527" y="262" font-size="15" style="fill:var(--art-muted, #8a8471)">°F</text>
+<text x="527" y="346" font-size="15" style="fill:var(--art-muted, #8a8471)">°C</text></g>
+<g data-art="ruler" transform="rotate(-4 56 372)"><rect x="56" y="372" width="340" height="46" rx="5" style="fill:var(--art-accent, #f4b740);stroke:var(--art-accent-dark, #c98b12);stroke-width:2"/>
+<path d="M68 372v18M76 372v7M84 372v7M92 372v7M100 372v7M108 372v12M116 372v7M124 372v7M132 372v7M140 372v7M148 372v18M156 372v7M164 372v7M172 372v7M180 372v7M188 372v12M196 372v7M204 372v7M212 372v7M220 372v7M228 372v18M236 372v7M244 372v7M252 372v7M260 372v7M268 372v12M276 372v7M284 372v7M292 372v7M300 372v7M308 372v18M316 372v7M324 372v7M332 372v7M340 372v7M348 372v12M356 372v7M364 372v7M372 372v7M380 372v7" style="stroke:#1d2b4a;stroke-width:1.5"/>
+<text x="68" y="406" font-size="12" text-anchor="middle" style="fill:#1d2b4a">0</text>
+<text x="148" y="406" font-size="12" text-anchor="middle" style="fill:#1d2b4a">1</text>
+<text x="228" y="406" font-size="12" text-anchor="middle" style="fill:#1d2b4a">2</text>
+<text x="308" y="406" font-size="12" text-anchor="middle" style="fill:#1d2b4a">3</text>
+<text x="382" y="410" font-size="12" text-anchor="end" style="fill:#1d2b4a">dm</text></g>
+<g data-card="" style="--i:0">
+<rect x="63" y="65" width="240" height="74" rx="11" style="fill:var(--art-ink, #1d2b4a);fill-opacity:0.08"/>
+<rect x="60" y="60" width="240" height="74" rx="11" style="fill:var(--art-card, #ffffff);stroke:var(--art-edge, #e4dbc2);stroke-width:1.5"/>
+<text x="76" y="89" font-size="15" style="fill:var(--art-muted, #8a8471)"><tspan style="fill:var(--art-accent-dark, #c98b12)">›</tspan> 3dl to m^3</text>
+<text x="76" y="116" font-size="20" font-weight="700" style="fill:var(--art-ink, #1d2b4a)">0.0003 m³</text></g>
+<g data-card="" style="--i:1">
+<rect x="85" y="163" width="200" height="74" rx="11" style="fill:var(--art-ink, #1d2b4a);fill-opacity:0.08"/>
+<rect x="82" y="158" width="200" height="74" rx="11" style="fill:var(--art-card, #ffffff);stroke:var(--art-edge, #e4dbc2);stroke-width:1.5"/>
+<text x="98" y="187" font-size="15" style="fill:var(--art-muted, #8a8471)"><tspan style="fill:var(--art-accent-dark, #c98b12)">›</tspan> 0.1 + 0.2</text>
+<text x="98" y="214" font-size="20" font-weight="700" style="fill:var(--art-ink, #1d2b4a)">0.3</text></g>
+<g data-card="" style="--i:2">
+<rect x="189" y="267" width="282" height="74" rx="11" style="fill:var(--art-ink, #1d2b4a);fill-opacity:0.08"/>
+<rect x="186" y="262" width="282" height="74" rx="11" style="fill:var(--art-card, #ffffff);stroke:var(--art-edge, #e4dbc2);stroke-width:1.5"/>
+<text x="202" y="291" font-size="15" style="fill:var(--art-muted, #8a8471)"><tspan style="fill:var(--art-accent-dark, #c98b12)">›</tspan> earth mass / moon mass</text>
+<text x="202" y="318" font-size="20" font-weight="700" style="fill:var(--art-ink, #1d2b4a)">81.271052924644…</text></g>
+</svg>

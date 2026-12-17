@@ -43,4 +43,5 @@ reinstallme = { version = "0.1.4", features = ["reinstall"], optional = true }
 [workspace]
 members = [
     "tools/*",
+    "site",
 ]

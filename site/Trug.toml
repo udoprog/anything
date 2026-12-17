@@ -1,0 +1,31 @@
+[build]
+target = "index.html"
+dist = "dist"
+
+[style]
+classes = "src/style.rs"
+prefix = "site-"
+
+# Renders install.sh, which installs `any` from the releases of the
+# `anything` package. Windows users are pointed to the release's zip.
+[[module]]
+package = "reinstallme-trug"
+version = "0.1.1"
+config = { name = "anything", repo = "udoprog/anything", binary = "any", platforms = ["x86_64-linux", "aarch64-macos"], version = "semver" }
+
+# manual.rs is rendered from ../manual by the trug-manual module
+# and compiled in through build.rs.
+[[module]]
+package = "trug-manual"
+version = "0.4.2"
+root = ".."
+read = ["manual/**/*.md"]
+config = { source = "manual", blob = "https://github.com/udoprog/anything/blob/main/" }
+
+# GitHub's Invertocat, which sockel ships as its `github` set under GitHub's
+# terms, for the site's links to its repository.
+[[module]]
+package = "trug-icons"
+version = "0.2.2"
+read = ["pkg:sockel/brands/github/*.svg"]
+config = { sets = { "sockel:github" = ["github-invertocat-black", "github-invertocat-white"] } }

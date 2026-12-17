@@ -1,0 +1,495 @@
+// The site's own styles, after sockel's (`_sockel.scss`): the colours
+// sockel reads (light and dark), the page frame, the landing page's sections
+// and the manual. Every class starts `site-`.
+//
+// The colours are those of ink on graph paper, with an amber ruler: the
+// illustration in `art/hero.svg` reads the `--art-*` properties.
+
+@use "sockel" as p;
+
+@mixin light {
+    --bg: #fdfbf5;
+    --surface: #ffffff;
+    --text: #1d2b4a;
+    --muted: #59627a;
+    --border: #e4dcc6;
+    --accent: #2457b3;
+    --on-accent: #ffffff;
+    --shadow-1: 0 1px 2px rgb(29 43 74 / 0.08), 0 1px 3px rgb(29 43 74 / 0.06);
+    --site-hero: #f6f0e0;
+    --site-hero-low: #fdfbf5;
+    --site-mist: #f3eee0;
+    --art-paper: #fffaf0;
+    --art-grid: #ece3ca;
+    --art-edge: #e4dbc2;
+    --art-card: #ffffff;
+    --art-ink: #1d2b4a;
+    --art-muted: #8a8471;
+    color-scheme: light;
+}
+
+@mixin dark {
+    --bg: #111827;
+    --surface: #1a2335;
+    --text: #e8ecf4;
+    --muted: #a3adc2;
+    --border: #2b3750;
+    --accent: #8fb4ff;
+    --on-accent: #0f1a33;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+    --site-hero: #162036;
+    --site-hero-low: #111827;
+    --site-mist: #18223a;
+    --art-paper: #1b2540;
+    --art-grid: #25314f;
+    --art-edge: #33405f;
+    --art-card: #24304d;
+    --art-ink: #e8ecf4;
+    --art-muted: #8e9bb8;
+    --art-glass: #2b3757;
+    --art-moon: #b4b8c2;
+    --art-moon-dark: #8f939d;
+    --terminal-bg: #0b111d;
+    color-scheme: dark;
+}
+
+:root {
+    @include light;
+    --site-width: 72rem;
+    // What an anchored heading keeps clear of the sticky bar.
+    --site-anchor-room: 4.5rem;
+    --site-ink: #1d2b4a;
+    --site-amber: #f4b740;
+    // Terminals are dark in either theme.
+    --terminal-bg: #1b2438;
+    --terminal-text: #e8ecf4;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        @include dark;
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 1.0625rem / 1.6 system-ui, sans-serif;
+}
+
+a {
+    color: var(--accent);
+    text-underline-offset: 0.2em;
+}
+
+// The bar across the top of every page.
+.site-bar {
+    position: sticky;
+    top: 0;
+    z-index: var(--layer-sticky);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+}
+
+.site-bar-inner {
+    max-width: var(--site-width);
+    margin: 0 auto;
+    padding: var(--space-3) var(--space-5);
+}
+
+.site-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    font-size: 1.375rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+
+    svg {
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 0.375rem;
+    }
+}
+
+.site-bar-link {
+    color: var(--muted);
+    text-decoration: none;
+
+    &:hover,
+    &[aria-current] {
+        color: var(--accent);
+    }
+}
+
+.site-footer {
+    padding: var(--space-7) var(--space-5);
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: var(--text-sm);
+    text-align: center;
+
+    p {
+        margin: 0 0 var(--space-3);
+    }
+}
+
+// The pitch beside the sheet of graph paper.
+.site-hero {
+    overflow: hidden;
+    background: linear-gradient(var(--site-hero), var(--site-hero-low));
+    border-bottom: 1px solid var(--border);
+}
+
+.site-hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: var(--space-7);
+    align-items: center;
+    max-width: var(--site-width);
+    margin: 0 auto;
+    padding: var(--space-7) var(--space-5);
+
+    @include p.below("large") {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+    }
+}
+
+.site-pitch {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: var(--space-5);
+
+    h1 {
+        margin: 0;
+        font-size: clamp(2.25rem, 1.5rem + 3.2vw, 3.75rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+        text-wrap: balance;
+
+        // The word, underlined with the ruler's amber.
+        span {
+            white-space: nowrap;
+            background: linear-gradient(transparent 68%, rgb(244 183 64 / 0.55) 68%, rgb(244 183 64 / 0.55) 92%, transparent 92%);
+        }
+    }
+
+    p {
+        margin: 0;
+        max-width: 34rem;
+        font-size: 1.1875rem;
+    }
+
+    small {
+        color: var(--muted);
+        font-size: var(--text-sm);
+    }
+}
+
+.site-art {
+    svg {
+        display: block;
+        width: 100%;
+        max-width: 38rem;
+        height: auto;
+        margin: 0 auto;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        [data-card] {
+            animation: site-answer 0.55s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+            animation-delay: calc(0.2s + var(--i, 0) * 0.18s);
+        }
+
+        [data-art="moon"] {
+            animation: site-orbit 1.2s ease-out backwards;
+        }
+    }
+}
+
+// Answers are put down one after the other, once.
+@keyframes site-answer {
+    from {
+        opacity: 0;
+        transform: translateY(-1rem);
+    }
+}
+
+@keyframes site-orbit {
+    from {
+        opacity: 0;
+    }
+}
+
+// A command to run, and the button that copies it.
+.site-command {
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+    background: var(--terminal-bg);
+    border-radius: 0.625rem;
+    color: var(--terminal-text);
+}
+
+.site-command-text {
+    flex: 1;
+    min-width: 0;
+    padding: 0.875rem var(--space-4);
+    font-family: var(--code-font);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.site-command-copy {
+    flex: none;
+    min-width: 5rem;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-inline-start: 1px solid rgb(255 255 255 / 0.15);
+    background: rgb(255 255 255 / 0.08);
+    color: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+        background: rgb(255 255 255 / 0.16);
+    }
+}
+
+.site-command-copy,
+.site-terminal {
+    &:focus-visible {
+        outline: 2px solid #ffd479;
+        outline-offset: -2px;
+    }
+}
+
+// A shell session.
+.site-terminal {
+    margin: 0;
+    min-width: 0;
+    overflow-x: auto;
+    padding: var(--space-4) var(--space-5);
+    background: var(--terminal-bg);
+    border-radius: 0.625rem;
+    color: var(--terminal-text);
+    font-family: var(--code-font);
+    font-size: 0.875rem;
+    line-height: 1.7;
+}
+
+.site-prompt {
+    color: #ffd479;
+}
+
+.site-answer {
+    color: #a8e6a1;
+    font-weight: 650;
+}
+
+.site-error {
+    color: #ff8f84;
+    font-weight: 650;
+}
+
+.site-info {
+    color: #8ccdf0;
+}
+
+.site-muted {
+    color: #8e9bb8;
+}
+
+.site-section {
+    max-width: var(--site-width);
+    margin: 0 auto;
+    padding: var(--space-9) var(--space-5) 0;
+    scroll-margin-top: calc(var(--site-anchor-room) - var(--space-7));
+}
+
+.site-section,
+.site-install {
+    h2 {
+        margin: 0 0 var(--space-6);
+        font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem);
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        text-wrap: balance;
+    }
+
+    h3 {
+        margin: 0 0 var(--space-2);
+        font-size: 1.1875rem;
+        line-height: 1.3;
+    }
+
+    p {
+        margin: 0 0 var(--space-4);
+    }
+}
+
+// The sessions, one at a time.
+.site-demo {
+    padding: var(--space-5);
+    background: var(--site-mist);
+    border-radius: 1rem;
+
+    @include p.below("phone") {
+        margin-inline: calc(-1 * var(--space-3));
+        padding: var(--space-3);
+    }
+}
+
+.site-demo-tabs {
+    margin-bottom: var(--space-5);
+}
+
+.site-demo-body {
+    display: grid;
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+    gap: var(--space-6);
+
+    // As high as the longest session, so that the page stays still.
+    @include p.above("large") {
+        min-height: 15rem;
+    }
+
+    @include p.below("large") {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+    }
+}
+
+.site-demo-about p {
+    color: var(--muted);
+}
+
+// Floating point numbers, and fractions.
+.site-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+
+    @include p.below("medium") {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-6);
+    }
+
+    p {
+        margin-block: var(--space-4);
+        color: var(--muted);
+    }
+}
+
+.site-units {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: var(--space-8);
+    align-items: start;
+
+    @include p.below("medium") {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+    }
+}
+
+.site-unit-kinds {
+    margin: 0;
+
+    div {
+        display: grid;
+        grid-template-columns: 10rem minmax(0, 1fr);
+        gap: var(--space-4);
+        padding-block: var(--space-3);
+        border-top: 1px solid var(--border);
+
+        @include p.below("phone") {
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--space-1);
+        }
+    }
+
+    div:last-child {
+        border-bottom: 1px solid var(--border);
+    }
+
+    dt {
+        font-weight: 650;
+    }
+
+    dd {
+        margin: 0;
+        color: var(--muted);
+        font-family: var(--code-font);
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+    }
+}
+
+.site-promises {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: var(--space-6) var(--space-7);
+
+    h3 {
+        padding-top: var(--space-3);
+        border-top: 3px solid var(--site-amber);
+    }
+
+    p {
+        margin: 0;
+        color: var(--muted);
+    }
+}
+
+// The way in, in ink.
+.site-install {
+    margin-top: var(--space-9);
+    padding: var(--space-8) var(--space-5);
+    background: var(--site-ink);
+    color: #f3f0e6;
+    scroll-margin-top: calc(var(--site-anchor-room) - var(--space-3));
+
+    a,
+    p code {
+        color: var(--site-amber);
+    }
+}
+
+.site-install-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: var(--space-8);
+    max-width: calc(var(--site-width) - 2 * var(--space-5));
+    margin: 0 auto;
+
+    @include p.below("medium") {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+    }
+}
+
+// The manual (sockel's `Manual`), in the page frame: its columns and
+// markdown are sockel's, fed the site's widths and colours.
+.site-manual {
+    --manual-anchor-room: var(--site-anchor-room);
+    --markdown-pre-bg: var(--terminal-bg);
+    --markdown-pre-text: var(--terminal-text);
+    max-width: var(--site-width);
+    margin: 0 auto;
+    padding: var(--space-7) var(--space-5) var(--space-9);
+}

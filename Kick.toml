@@ -1,0 +1,6 @@
+kick = "1.0"
+
+[package]
+# Only `any`: the workspace's other binaries are tools for the repository,
+# and its site is built by trug.
+binaries = { enabled = true, exclude = ["assets", "gen", "anything-site"] }
